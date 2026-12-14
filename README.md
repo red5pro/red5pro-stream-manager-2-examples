@@ -14,6 +14,79 @@ We strongly recommend using the official [Red5 Pro Terraform modules](https://re
 
 If you need to deploy manually, these Docker Compose examples provide complete configurations for running Stream Manager 2.0 with all required microservices.
 
+## Instance metadata protection
+
+The Stream Manager containers do not need the cloud instance metadata service (`169.254.169.254`), except `as-terraform` on AWS and GCP. We recommend limiting metadata access to the host and keeping secrets out of instance user data. Apply the steps below on every Stream Manager instance before you start the stack.
+
+### 1. Block metadata access from containers
+
+Create `/etc/systemd/system/red5-block-imds.service`:
+
+```ini
+[Unit]
+Description=Block container access to the cloud metadata service
+Requires=docker.service
+After=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'iptables -w -C DOCKER-USER -d 169.254.169.254/32 -p tcp -m tcp --dport 80 -j DROP 2>/dev/null || iptables -w -I DOCKER-USER -d 169.254.169.254/32 -p tcp -m tcp --dport 80 -j DROP'
+ExecStop=/bin/sh -c 'iptables -w -D DOCKER-USER -d 169.254.169.254/32 -p tcp -m tcp --dport 80 -j DROP || true'
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Enable it and check that the rule is in place:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now red5-block-imds.service
+sudo iptables -C DOCKER-USER -d 169.254.169.254/32 -p tcp -m tcp --dport 80 -j DROP && echo "rule in place"
+```
+
+- The rule drops traffic from containers on Docker networks only. The host itself keeps metadata access, and DNS on the same address (port 53, used on OCI and GCP) keeps working.
+- The services use `restart: unless-stopped`, so after a reboot Docker starts them together with the daemon, shortly before this unit adds the rule.
+
+### 2. Keep metadata access for `as-terraform` on AWS and GCP
+
+On AWS and GCP, `as-terraform` gets its cloud credentials from the instance role or the instance service account through the metadata service. With the rule above in place, run it in the host network, where the rule does not apply. Create `docker-compose.override.yml` next to `docker-compose.yml`:
+
+```yaml
+services:
+  as-terraform:
+    network_mode: host
+    environment:
+      R5AS_BOOTSTRAP_SERVERS: ${KAFKA_HOST}:9092
+```
+
+`docker compose` reads the override file automatically. `as-terraform` then reaches Kafka through the port published on the host. OCI, Linode and DigitalOcean pass credentials through `.env`, so `as-terraform` needs no metadata access there and no override.
+
+### 3. Harden the metadata service in the cloud
+
+- **AWS:** require IMDSv2 with a hop limit of `1`. Containers on Docker bridge networks then cannot get a token either:
+
+  ```bash
+  aws ec2 modify-instance-metadata-options \
+    --instance-id <instance-id> \
+    --http-tokens required \
+    --http-put-response-hop-limit 1
+  ```
+
+- **OCI:** turn off the legacy endpoint (IMDSv1): Console → Compute → Instances → your instance → Edit → Show advanced options → Instance metadata service → Version 2 only. Or with the CLI: `oci compute instance update --instance-id <instance-ocid> --instance-options '{"areLegacyImdsEndpointsDisabled": true}'`.
+- **GCP, Linode, DigitalOcean:** there is no comparable setting; the container rule from step 1 is the protection.
+
+### Check
+
+```bash
+# From a container: must fail (timeout)
+docker compose exec as-admin curl -s -m 5 http://169.254.169.254/ ; echo "exit: $?"
+# From the host: must answer
+curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://169.254.169.254/
+```
+
 ## Relevant Links
 
 [Stream Manager 2.0](https://www.red5.net/docs/red5-pro/development/api/stream-manager-2-0/examples/) Examples contains NodeGroupConfig examples, which are JSON templates used to define different cluster topologies and Node Group configurations for Stream Manager 2.0

@@ -40,6 +40,7 @@ mkdir -p /usr/local/stream-manager
 ```
 
 3. Copy the files from this folder into the newly created `/usr/local/stream-manager` directory.
+4. Block container access to the cloud instance metadata service. Follow [Instance metadata protection](../README.md#instance-metadata-protection) in the root README before you start the stack.
 
 ## Generate the AS-Admin Secrets Encryption Key
 
@@ -178,6 +179,8 @@ AWS_ENABLE_ROOT_VOLUME_BLOCK_ENCRYPTION=true
 ```
 
 #### Manual IAM Setup for Stream Manager Instance
+
+> **Note:** also apply [Instance metadata protection](../README.md#instance-metadata-protection) on this instance, including the `as-terraform` override for AWS and the IMDSv2 hop limit.
 
 Since Stream Manager instances are deployed manually (not using the Terraform module), you need to manually create the IAM role, policy, and instance profile before deploying. The Stream Manager instance requires an IAM instance profile with appropriate permissions to run Terraform operations for managing EC2 instances. Here's how to set it up:
 

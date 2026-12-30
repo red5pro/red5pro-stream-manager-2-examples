@@ -83,6 +83,8 @@ KAFKA_UI_VERSION=<KAFKA_IMAGE_VERSION>
 KAFKA_HOST=<PRIVATE_IP>
 TRAEFIK_HOST=<PUBLIC_IP>
 R5P_LICENSE_KEY=<LICENSE_KEY>
+KAFKA_UI_USER=<KAFKA_UI_USER>
+KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 ```
 
 * `R5AS_AUTH_SECRET` - Authentication secret used to create and authenticate JWTs. Example: `12345abcd`
@@ -94,7 +96,27 @@ R5P_LICENSE_KEY=<LICENSE_KEY>
 * `KAFKA_HOST` - Kafka server IP address. In this deployment Kafka server on the Stream Manager 2.0 instance so you will need to set Private IP address of this instance. Example: `10.0.0.1`
 * `TRAEFIK_HOST` - The public IP address of the Stream Manager 2.0 instance (server). Example: `1.2.3.4`
 * `R5P_LICENSE_KEY` - Red5 Pro license key which will be using on the Red5 Pro nodes. It should be active [Red5 Pro license key](https://account.red5.net/overview), Startup Pro level or higher.
+* `KAFKA_UI_USER` - Kafka UI user name. Default: `admin`
+* `KAFKA_UI_PASSWORD` - Kafka UI password. Required. See [Kafka UI access](#kafka-ui-access).
 * `KAFKA_UI_VERSION` - Specify the version of Kafka image to be used: `latest`
+
+## Kafka UI access
+
+Generate a value for `KAFKA_UI_PASSWORD`:
+
+```bash
+openssl rand -hex 32
+```
+
+This example has no HTTPS, so Kafka UI listens only on `127.0.0.1:8090` of the Stream Manager instance. Open an SSH tunnel from your workstation:
+
+```bash
+ssh -L 8090:127.0.0.1:8090 <user>@<TRAEFIK_HOST>
+```
+
+Then open `http://127.0.0.1:8090/kafka` and sign in. Cluster connections cannot be changed from the UI. A signed-in user can still change topics and messages.
+
+> **Upgrading an existing deployment?** Earlier versions of this example opened Kafka UI without a login. Add the variables above to `.env`, replace `docker-compose.yml` and run `docker compose up -d`.
 
 ## Cloud variables for as-terraform service
 
@@ -128,6 +150,8 @@ KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=1.2.3.4
 R5P_LICENSE_KEY=1111-2222-3333-4444
+KAFKA_UI_USER=admin
+KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 OCI_TENANCY_OCID=ocid1.tenancy.oc1..aaaaaaaaxxxxxxxxyyyyyyyyyzzzzzzzz
 OCI_USER_OCID=ocid1.user.oc1..aaaaaaaaxxxxxxxxyyyyyyyyyzzzzzzzz
 OCI_COMPARTMENT_ID=ocid1.compartment.oc1..aaaaaaaaxxxxxxxxyyyyyyyyyzzzzzzzz
@@ -170,6 +194,8 @@ KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=1.2.3.4
 R5P_LICENSE_KEY=1111-2222-3333-4444
+KAFKA_UI_USER=admin
+KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 AWS_SSH_KEY_PAIR=example-ssh-key-name
 AWS_ENABLE_ROOT_VOLUME_BLOCK_ENCRYPTION=true
 ```
@@ -343,6 +369,8 @@ KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=1.2.3.4
 R5P_LICENSE_KEY=1111-2222-3333-4444
+KAFKA_UI_USER=admin
+KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 LINODE_API_TOKEN=example123xyz456token789
 LINODE_SSH_KEY_NAME=example-ssh-key-name
 ```
@@ -368,6 +396,8 @@ KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=1.2.3.4
 R5P_LICENSE_KEY=1111-2222-3333-4444
+KAFKA_UI_USER=admin
+KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 GCP_PROJECT_ID=example-gcp-project-name
 ```
 
@@ -397,6 +427,8 @@ KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=1.2.3.4
 R5P_LICENSE_KEY=1111-2222-3333-4444
+KAFKA_UI_USER=admin
+KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 DIGITAL_OCEAN_API_TOKEN=dop_v1_xxxxxxxx
 DIGITAL_OCEAN_SSH_KEY_NAME=example-ssh-key-name
 DIGITAL_OCEAN_PROJECT_NAME=example-do-project-name

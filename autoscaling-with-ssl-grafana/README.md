@@ -94,6 +94,8 @@ KAFKA_HOST=<PRIVATE_IP>
 TRAEFIK_HOST=<DNS_NAME>
 TRAEFIK_SSL_EMAIL=<EMAIL>
 R5P_LICENSE_KEY=<LICENSE_KEY>
+KAFKA_UI_USER=<KAFKA_UI_USER>
+KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 GRAFANA_ADMIN_USER=<GRAFANA_ADMIN_USER>
 GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
 MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
@@ -117,6 +119,8 @@ NODE_EXPORTER_VERSION=<NODE_EXPORTER_VERSION>
 * `TRAEFIK_HOST` - Stream Manager 2.0 domain name: This should be the same domain name you used to create the DNS record. Example: `red5pro-sm2.example.com`
 * `TRAEFIK_SSL_EMAIL` - The email address that will be used for the SSL certificate.
 * `R5P_LICENSE_KEY` - Red5 Pro license key which will be using on the Red5 Pro nodes. It should be active [Red5 Pro license key](https://account.red5.net/overview), Startup Pro level or higher.
+* `KAFKA_UI_USER` - Kafka UI user name. Default: `admin`
+* `KAFKA_UI_PASSWORD` - Kafka UI password. Required.
 * `GRAFANA_ADMIN_USER` - Grafana admin user name. Default: `admin`
 * `GRAFANA_ADMIN_PASSWORD` - Grafana admin password. Required.
 * `MON_LOKI_TOKEN` - Token that remote nodes use to send logs. Required. See [Monitoring access](#monitoring-access).
@@ -131,13 +135,14 @@ NODE_EXPORTER_VERSION=<NODE_EXPORTER_VERSION>
 
 ## Monitoring access
 
-Generate a separate value for `GRAFANA_ADMIN_PASSWORD`, `MON_LOKI_TOKEN` and `MON_PROM_TOKEN`:
+Generate a separate value for `KAFKA_UI_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`, `MON_LOKI_TOKEN` and `MON_PROM_TOKEN`:
 
 ```bash
 openssl rand -hex 32
 ```
 
 * Grafana is available at `https://<TRAEFIK_HOST>/grafana` and requires a login.
+* Kafka UI is available at `https://<TRAEFIK_HOST>/kafka` and requires a login. It does not publish a port on the host, and cluster connections cannot be changed from the UI. A signed-in user can still change topics and messages.
 * Remote nodes can only send data. Every request needs the header `Authorization: Bearer <token>`:
   * logs: `https://<TRAEFIK_HOST>/loki/api/v1/push` with `MON_LOKI_TOKEN`
   * metrics (Prometheus remote write): `https://<TRAEFIK_HOST>/api/v1/write` with `MON_PROM_TOKEN`
@@ -159,7 +164,7 @@ openssl rand -hex 32
 
 After you change a file, recreate the service that uses it, for example `docker compose up -d --force-recreate loki`.
 
-> **Upgrading an existing deployment?** Earlier versions of this example used fixed, publicly known tokens, opened Grafana without a login and published the monitoring ports. Add the variables above to `.env`, replace `docker-compose.yml`, copy the files from `monitoring`, run `docker compose up -d --remove-orphans`, then update the token on every node that sends logs or metrics. MinIO is no longer used: logs collected earlier stay in `./monitoring/minio-data` and are not shown in Grafana.
+> **Upgrading an existing deployment?** Earlier versions of this example used fixed, publicly known tokens, opened Grafana and Kafka UI without a login and published the monitoring ports. Add the variables above to `.env`, replace `docker-compose.yml`, copy the files from `monitoring`, run `docker compose up -d --remove-orphans`, then update the token on every node that sends logs or metrics. MinIO is no longer used: logs collected earlier stay in `./monitoring/minio-data` and are not shown in Grafana.
 
 ## Cloud variables for as-terraform service
 
@@ -200,6 +205,8 @@ NODE_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+KAFKA_UI_USER=admin
+KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 GRAFANA_ADMIN_USER=admin
 GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
 MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
@@ -253,6 +260,8 @@ NODE_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+KAFKA_UI_USER=admin
+KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 GRAFANA_ADMIN_USER=admin
 GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
 MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
@@ -437,6 +446,8 @@ NODE_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+KAFKA_UI_USER=admin
+KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 GRAFANA_ADMIN_USER=admin
 GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
 MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
@@ -473,6 +484,8 @@ NODE_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+KAFKA_UI_USER=admin
+KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 GRAFANA_ADMIN_USER=admin
 GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
 MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
@@ -513,6 +526,8 @@ NODE_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+KAFKA_UI_USER=admin
+KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 GRAFANA_ADMIN_USER=admin
 GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
 MON_LOKI_TOKEN=<MON_LOKI_TOKEN>

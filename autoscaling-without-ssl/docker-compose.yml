@@ -563,17 +563,20 @@ services:
     image: provectuslabs/kafka-ui:${KAFKA_UI_VERSION:-latest}
     restart: unless-stopped
     ports:
-      - 8090:8080
+      - 127.0.0.1:8090:8080
     depends_on:
       as-kafka-init:
         condition: service_healthy
     environment:
+      AUTH_TYPE: LOGIN_FORM
+      SPRING_SECURITY_USER_NAME: ${KAFKA_UI_USER:-admin}
+      SPRING_SECURITY_USER_PASSWORD: ${KAFKA_UI_PASSWORD:?KAFKA_UI_PASSWORD is not set}
       KAFKA_CLUSTERS_0_NAME: local
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka0:29092
       KAFKA_CLUSTERS_0_METRICS_PORT: 9997
       KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME: first
       KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS: http://kafka-connect0:8083
-      DYNAMIC_CONFIG_ENABLED: 'true'
+      DYNAMIC_CONFIG_ENABLED: 'false'
       KAFKA_CLUSTERS_0_AUDIT_TOPICAUDITENABLED: 'true'
       KAFKA_CLUSTERS_0_AUDIT_CONSOLEAUDITENABLED: 'true'
       SERVER_SERVLET_CONTEXT_PATH: /kafka
@@ -582,10 +585,6 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    labels:
-      traefik.enable: true
-      traefik.http.routers.kafka-ui.rule: PathPrefix(`/kafka`)
-      traefik.http.routers.kafka-ui.entrypoints: web
 
   as-debug-ui:
     image: red5pro/as-debug-ui:${AS_VERSION:-latest}

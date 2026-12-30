@@ -1,0 +1,15 @@
+users:
+- bearer_token: "%{MON_LOKI_TOKEN}"
+  url_map:
+  - src_paths:
+    - "/loki/api/v1/push"
+    url_prefix: "http://loki:3100"
+    headers:
+      - "X-Scope-OrgID: tenant1"
+
+- bearer_token: "%{MON_PROM_TOKEN}"
+  url_map:
+  - src_paths:
+    - "/api/v1/write"
+    - "/prometheus/api/v1/write"
+    url_prefix: "http://victoria-metrics:8428"

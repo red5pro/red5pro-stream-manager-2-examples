@@ -50,7 +50,7 @@ If you're deploying manually (without using these Terraform modules), please fol
 mkdir -p /usr/local/stream-manager
 ```
 
-3. Copy the files from this folder into the newly created `/usr/local/stream-manager` directory.
+3. Copy the files from this folder, including the `monitoring` directory, into the newly created `/usr/local/stream-manager` directory.
 4. Block container access to the cloud instance metadata service. Follow [Instance metadata protection](../README.md#instance-metadata-protection) in the root README before you start the stack.
 
 ## Generate the AS-Admin Secrets Encryption Key
@@ -141,10 +141,25 @@ openssl rand -hex 32
 * Remote nodes can only send data. Every request needs the header `Authorization: Bearer <token>`:
   * logs: `https://<TRAEFIK_HOST>/loki/api/v1/push` with `MON_LOKI_TOKEN`
   * metrics (Prometheus remote write): `https://<TRAEFIK_HOST>/api/v1/write` with `MON_PROM_TOKEN`
-* Loki stores logs in the `loki-data` Docker volume and keeps them for 30 days, the same as metrics. Change `retention_period` in `loki-config` to adjust this.
+* Loki stores logs in the `loki-data` Docker volume and keeps them for 30 days, the same as metrics. Change `retention_period` in `monitoring/loki-config.yaml` to adjust this.
 * Grafana, Loki and VictoriaMetrics do not publish ports on the host. Read logs and metrics through Grafana.
 
-> **Upgrading an existing deployment?** Earlier versions of this example used fixed, publicly known tokens, opened Grafana without a login and published the monitoring ports. Add the variables above to `.env`, replace `docker-compose.yml`, run `docker compose up -d --remove-orphans`, then update the token on every node that sends logs or metrics. MinIO is no longer used: logs collected earlier stay in `./monitoring/minio-data` and are not shown in Grafana.
+### Monitoring configuration files
+
+| Path in `monitoring/` | Used by |
+| --- | --- |
+| `vm-auth-config.yaml` | vmauth: tokens and allowed routes |
+| `loki-config.yaml` | Loki |
+| `promtail-config.yaml` | Promtail |
+| `victoria-metrics-scrape.yaml` | VictoriaMetrics scrape targets |
+| `grafana/grafana.ini` | Grafana server settings |
+| `grafana/datasources.yaml` | Grafana data sources |
+| `grafana/dashboards.yaml` | Grafana dashboard provider |
+| `grafana/dashboards/*.json` | Grafana dashboards |
+
+After you change a file, recreate the service that uses it, for example `docker compose up -d --force-recreate loki`.
+
+> **Upgrading an existing deployment?** Earlier versions of this example used fixed, publicly known tokens, opened Grafana without a login and published the monitoring ports. Add the variables above to `.env`, replace `docker-compose.yml`, copy the files from `monitoring`, run `docker compose up -d --remove-orphans`, then update the token on every node that sends logs or metrics. MinIO is no longer used: logs collected earlier stay in `./monitoring/minio-data` and are not shown in Grafana.
 
 ## Cloud variables for as-terraform service
 

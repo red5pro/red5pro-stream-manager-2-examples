@@ -37,7 +37,6 @@ If you're deploying manually (without using these Terraform modules), please fol
 * vmauth
 * grafana
 * loki
-* minio
 * promtail
 * victoria-metrics
 * node-exporter
@@ -95,11 +94,14 @@ KAFKA_HOST=<PRIVATE_IP>
 TRAEFIK_HOST=<DNS_NAME>
 TRAEFIK_SSL_EMAIL=<EMAIL>
 R5P_LICENSE_KEY=<LICENSE_KEY>
+GRAFANA_ADMIN_USER=<GRAFANA_ADMIN_USER>
+GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
+MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
+MON_PROM_TOKEN=<MON_PROM_TOKEN>
 KAFKA_UI_VERSION=<KAFKA_UI_VERSION>
 VICTORIA_METRICS_VMAUTH_VERSION=<VICTORIA_METRICS_VMAUTH_VERSION>
 GRAFANA_VERSION=<GRAFANA_IMAGE_VERSION>
 LOKI_VERSION=<LOKI_IMAGE_VERSION>
-MINIO_VERSION=<MINIO_IMAGE_VERSION>
 PROMTAIL_VERSION=<PROMTAIL_IMAGE_VERSION>
 VICTORIA_METRICS_VERSION=<VICTORIA_METRICS_VERSION>
 NODE_EXPORTER_VERSION=<NODE_EXPORTER_VERSION>
@@ -115,14 +117,34 @@ NODE_EXPORTER_VERSION=<NODE_EXPORTER_VERSION>
 * `TRAEFIK_HOST` - Stream Manager 2.0 domain name: This should be the same domain name you used to create the DNS record. Example: `red5pro-sm2.example.com`
 * `TRAEFIK_SSL_EMAIL` - The email address that will be used for the SSL certificate.
 * `R5P_LICENSE_KEY` - Red5 Pro license key which will be using on the Red5 Pro nodes. It should be active [Red5 Pro license key](https://account.red5.net/overview), Startup Pro level or higher.
+* `GRAFANA_ADMIN_USER` - Grafana admin user name. Default: `admin`
+* `GRAFANA_ADMIN_PASSWORD` - Grafana admin password. Required.
+* `MON_LOKI_TOKEN` - Token that remote nodes use to send logs. Required. See [Monitoring access](#monitoring-access).
+* `MON_PROM_TOKEN` - Token that remote nodes use to send metrics. Required, must differ from `MON_LOKI_TOKEN`.
 * `KAFKA_UI_VERSION` - Specify the version of Kafka image to be used: `latest`
 * `VICTORIA_METRICS_VMAUTH_VERSION` - Specify the version of victoria metrics vmauth image to be used: `v1.117.1`
 * `VICTORIA_METRICS_VERSION` - Specify the version of victoria metrics image to be used: `v1.117.1`
 * `GRAFANA_VERSION` - Specify the version of grafana image to be used: `latest`
 * `LOKI_VERSION` - Specify the version of Loki image to be used: `latest`
-* `MINIO_VERSION` - Specify the version of minio image to be used: `latest`
 * `PROMTAIL_VERSION` - Specify the version of promtail image to be used: `latest`
 * `NODE_EXPORTER_VERSION` - Specify the version of promtail image to be used: `latest`
+
+## Monitoring access
+
+Generate a separate value for `GRAFANA_ADMIN_PASSWORD`, `MON_LOKI_TOKEN` and `MON_PROM_TOKEN`:
+
+```bash
+openssl rand -hex 32
+```
+
+* Grafana is available at `https://<TRAEFIK_HOST>/grafana` and requires a login.
+* Remote nodes can only send data. Every request needs the header `Authorization: Bearer <token>`:
+  * logs: `https://<TRAEFIK_HOST>/loki/api/v1/push` with `MON_LOKI_TOKEN`
+  * metrics (Prometheus remote write): `https://<TRAEFIK_HOST>/api/v1/write` with `MON_PROM_TOKEN`
+* Loki stores logs in the `loki-data` Docker volume and keeps them for 30 days, the same as metrics. Change `retention_period` in `loki-config` to adjust this.
+* Grafana, Loki and VictoriaMetrics do not publish ports on the host. Read logs and metrics through Grafana.
+
+> **Upgrading an existing deployment?** Earlier versions of this example used fixed, publicly known tokens, opened Grafana without a login and published the monitoring ports. Add the variables above to `.env`, replace `docker-compose.yml`, run `docker compose up -d --remove-orphans`, then update the token on every node that sends logs or metrics. MinIO is no longer used: logs collected earlier stay in `./monitoring/minio-data` and are not shown in Grafana.
 
 ## Cloud variables for as-terraform service
 
@@ -157,13 +179,16 @@ KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
-MINIO_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
+MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
+MON_PROM_TOKEN=<MON_PROM_TOKEN>
 OCI_TENANCY_OCID=ocid1.tenancy.oc1..aaaaaaaaxxxxxxxxyyyyyyyyyzzzzzzzz
 OCI_USER_OCID=ocid1.user.oc1..aaaaaaaaxxxxxxxxyyyyyyyyyzzzzzzzz
 OCI_COMPARTMENT_ID=ocid1.compartment.oc1..aaaaaaaaxxxxxxxxyyyyyyyyyzzzzzzzz
@@ -207,13 +232,16 @@ KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
-MINIO_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
+MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
+MON_PROM_TOKEN=<MON_PROM_TOKEN>
 AWS_SSH_KEY_PAIR=example-ssh-key-name
 AWS_ENABLE_ROOT_VOLUME_BLOCK_ENCRYPTION=true
 ```
@@ -388,13 +416,16 @@ KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
-MINIO_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
+MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
+MON_PROM_TOKEN=<MON_PROM_TOKEN>
 LINODE_API_TOKEN=example123xyz456token789
 LINODE_SSH_KEY_NAME=example-ssh-key-name
 ```
@@ -421,13 +452,16 @@ KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
-MINIO_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
+MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
+MON_PROM_TOKEN=<MON_PROM_TOKEN>
 GCP_PROJECT_ID=example-gcp-project-name
 ```
 
@@ -458,13 +492,16 @@ KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
-MINIO_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
+MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
+MON_PROM_TOKEN=<MON_PROM_TOKEN>
 DIGITAL_OCEAN_API_TOKEN=dop_v1_xxxxxxxx
 DIGITAL_OCEAN_SSH_KEY_NAME=example-ssh-key-name
 DIGITAL_OCEAN_PROJECT_NAME=example-do-project-name

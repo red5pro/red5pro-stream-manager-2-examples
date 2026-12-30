@@ -620,18 +620,17 @@ services:
         max-file: "3"
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.prom-api.rule=(PathPrefix(`/ready`) || PathPrefix(`/api/v1`) || PathPrefix(`/loki`) || PathPrefix(`/prometheus`)) && Host(`${TRAEFIK_HOST:?Ensure TRAEFIK_HOST is set to the DNS name of your server.}`)"
+      - "traefik.http.routers.prom-api.rule=(Path(`/loki/api/v1/push`) || Path(`/api/v1/write`) || Path(`/prometheus/api/v1/write`)) && Host(`${TRAEFIK_HOST:?Ensure TRAEFIK_HOST is set to the DNS name of your server.}`)"
       - "traefik.http.routers.prom-api.entrypoints=websecure"
 
   grafana:
     image: grafana/grafana:${GRAFANA_VERSION:-latest}
     environment:
       - GF_PATHS_PROVISIONING=/etc/grafana/provisioning
-      - GF_AUTH_ANONYMOUS_ENABLED=true
-      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is not set}
       - GRAFANA_ROOT_URL=${GRAFANA_ROOT_URL:-http://localhost/grafana}
-    ports:
-      - 3000:3000
     healthcheck:
       test: [ "CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000/api/health || exit 1" ]
       interval: 10s
@@ -667,49 +666,16 @@ services:
   loki:
     image: grafana/loki:${LOKI_VERSION:-latest}
     command: "-config.file=/etc/loki/config.yaml"
-    ports:
-      - 3100
-      - 7946
-      - 9095
     configs:
       - source: loki-config
         target: /etc/loki/config.yaml
-    depends_on:
-      - minio
-    healthcheck:
-      test: [ "CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3100/ready || exit 1" ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  minio:
-    image: minio/minio:${MINIO_VERSION:-latest}
-    entrypoint:
-      - sh
-      - -euc
-      - |
-        mkdir -p /data/loki-data && \
-        mkdir -p /data/loki-ruler && \
-        minio server /data
-    environment:
-      - MINIO_ROOT_USER=loki
-      - MINIO_ROOT_PASSWORD=supersecret
-      - MINIO_PROMETHEUS_AUTH_TYPE=public
-      - MINIO_UPDATE=off
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-    ports:
-      - 9000
     volumes:
-      - ./monitoring/minio-data:/data
+      - loki-data:/loki
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   promtail:
     image: grafana/promtail:${PROMTAIL_VERSION:-latest}
@@ -730,8 +696,6 @@ services:
   victoria-metrics:
     image: victoriametrics/victoria-metrics:${VICTORIA_METRICS_VERSION:-v1.117.1}
     command: -storageDataPath=/victoria-metrics-data -httpListenAddr=:8428 -retentionPeriod=30d -promscrape.config=/etc/vmagent/victoria-metrics-docker-scrape.yaml
-    ports:
-      - 8428:8428
     volumes:
       - ./monitoring/victoria-metrics-data:/victoria-metrics-data
       - /var/run/docker.sock:/var/run/docker.sock
@@ -770,6 +734,7 @@ services:
 
 volumes:
   kafka-data:
+  loki-data:
 
 configs:
   victoria-metrics-docker-scrape:
@@ -815,15 +780,12 @@ configs:
     content: |
       server:
         http_listen_port: 3100
-      memberlist:
-        join_members:
-          - loki:7946
       schema_config:
         configs:
           - from: 2021-08-01
             store: tsdb
-            object_store: s3
-            schema: v12
+            object_store: filesystem
+            schema: v13
             index:
               prefix: index_
               period: 24h
@@ -831,20 +793,18 @@ configs:
         path_prefix: /loki
         replication_factor: 1
         storage:
-          s3:
-            endpoint: minio:9000
-            insecure: true
-            bucketnames: loki-data
-            access_key_id: loki
-            secret_access_key: supersecret
-            s3forcepathstyle: true
+          filesystem:
+            chunks_directory: /loki/chunks
+            rules_directory: /loki/rules
         ring:
           kvstore:
-            store: memberlist
-      ruler:
-        storage:
-          s3:
-            bucketnames: loki-ruler
+            store: inmemory
+      limits_config:
+        retention_period: 720h
+      compactor:
+        working_directory: /loki/compactor
+        retention_enabled: true
+        delete_request_store: filesystem
   grafana-ini:
     content: |
       [server]
@@ -853,13 +813,20 @@ configs:
   vm-auth-config:
     content: |
       users:
-      - bearer_token: "loki-token"
-        url_prefix: "http://loki:3100"
-        headers:
-          - "X-Scope-OrgID: tenant1"
+      - bearer_token: "${MON_LOKI_TOKEN:?MON_LOKI_TOKEN is not set}"
+        url_map:
+        - src_paths:
+          - "/loki/api/v1/push"
+          url_prefix: "http://loki:3100"
+          headers:
+            - "X-Scope-OrgID: tenant1"
 
-      - bearer_token: "some-long-token-for-qa"
-        url_prefix: "http://victoria-metrics:8428"
+      - bearer_token: "${MON_PROM_TOKEN:?MON_PROM_TOKEN is not set}"
+        url_map:
+        - src_paths:
+          - "/api/v1/write"
+          - "/prometheus/api/v1/write"
+          url_prefix: "http://victoria-metrics:8428"
   gafana-node-exporter-full-dashboard:
     content: |
       {

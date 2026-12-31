@@ -67,8 +67,13 @@ mkdir -p /usr/local/stream-manager/keys
 
 ```bash
 openssl rand -base64 32 > /usr/local/stream-manager/keys/r5as-secrets.key
+chown 10001:10001 /usr/local/stream-manager/keys/r5as-secrets.key
 chmod 400 /usr/local/stream-manager/keys/r5as-secrets.key
 ```
+
+The Stream Manager containers run as user `10001`, not as root, so this user has to own the key file.
+
+> **Upgrading an existing deployment?** Run the `chown` command above for the existing key and keep the key itself: without it the services cannot decrypt the stored secrets. Also replace `docker-compose.yml`, because the old one points to a state directory that only root can use.
 
 > **Deploying more than one Stream Manager instance sharing the same Kafka cluster?** Generate the key once and copy the exact same `r5as-secrets.key` file to every instance. All instances must use an identical key, since they share one Kafka-backed secret store.
 
@@ -227,6 +232,12 @@ mkdir -p /usr/local/stream-manager/keys
 
 2. Generate an Oracle Cloud API private key and place it at `/usr/local/stream-manager/keys/oracle_private_api_key.pem`. Follow the [docs](https://docs.oracle.com/en-us/iaas/Content/API/Concepts/apisigningkey.htm#two)
 3. Generate an SSH key pair and place the public key at `/usr/local/stream-manager/keys/red5pro_ssh_public_key.pub`. This key will be used for SSH connections to Red5 Pro nodes. You can generate the SSH key pair using `ssh-keygen` on Linux or macOS. Alternatively, you can use the same `*.pub` key that was used to deploy the Stream Manager 2.0 instance.
+4. Make both files readable for the `as-terraform` container, which runs as user `10001`:
+
+```bash
+chown 10001:10001 /usr/local/stream-manager/keys/oracle_private_api_key.pem /usr/local/stream-manager/keys/red5pro_ssh_public_key.pub
+chmod 400 /usr/local/stream-manager/keys/oracle_private_api_key.pem
+```
 
 ### AWS specific variables
 

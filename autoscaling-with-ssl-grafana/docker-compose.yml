@@ -637,8 +637,10 @@ services:
         target: /etc/grafana/grafana.ini
       - source: gafana-node-exporter-full-dashboard
         target: /etc/grafana/provisioning/dashboards/gafana-node-exporter-full-dashboard.json
-      - source: grafana-loki-dashboard-json
-        target: /etc/grafana/provisioning/dashboards/grafana-loki-dashboard.json
+      - source: grafana-logs-dashboard
+        target: /etc/grafana/provisioning/dashboards/logs-dashboard.json
+      - source: grafana-video-packager-dashboard
+        target: /etc/grafana/provisioning/dashboards/video-packager-dashboard.json
       - source: grafana-main-dashboard
         target: /etc/grafana/provisioning/dashboards/grafana-main-dashboard.json
       - source: grafana-loki-dashboard-yaml
@@ -677,7 +679,9 @@ services:
     image: grafana/promtail:${PROMTAIL_VERSION:-latest}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-    command: -config.file=/etc/promtail/config.yaml
+    environment:
+      HOST_NAME: ${TRAEFIK_HOST:-stream-manager}
+    command: -config.file=/etc/promtail/config.yaml -config.expand-env=true
     depends_on:
       - loki
     configs:
@@ -728,6 +732,24 @@ services:
       - "prometheus.scrape=true"
       - "prometheus.path=/metrics"
 
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:${KAFKA_EXPORTER_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      kafka0:
+        condition: service_healthy
+    command: [ "--kafka.server=kafka0:29092" ]
+    expose:
+      - 9308
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      - "prometheus.scrape=true"
+      - "prometheus.path=/metrics"
+
 volumes:
   kafka-data:
   loki-data:
@@ -745,8 +767,10 @@ configs:
     file: ./monitoring/vm-auth-config.yaml
   gafana-node-exporter-full-dashboard:
     file: ./monitoring/grafana/dashboards/node-exporter-full.json
-  grafana-loki-dashboard-json:
-    file: ./monitoring/grafana/dashboards/loki-logs.json
+  grafana-logs-dashboard:
+    file: ./monitoring/grafana/dashboards/logs.json
+  grafana-video-packager-dashboard:
+    file: ./monitoring/grafana/dashboards/video-packager.json
   grafana-main-dashboard:
     file: ./monitoring/grafana/dashboards/main.json
   grafana-loki-dashboard-yaml:

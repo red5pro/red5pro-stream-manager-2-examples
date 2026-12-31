@@ -2,7 +2,7 @@
   "annotations": {
     "list": [
       {
-        "$hashKey": "object:75",
+        "$$hashKey": "object:75",
         "builtIn": 1,
         "datasource": {
           "type": "datasource",
@@ -24,7 +24,7 @@
   "id": 1,
   "links": [
     {
-      "$hashKey": "object:59",
+      "$$hashKey": "object:59",
       "icon": "bolt",
       "includeVars": true,
       "keepTime": true,
@@ -32,10 +32,10 @@
       "targetBlank": true,
       "title": "View In Explore",
       "type": "link",
-      "url": "/explore?orgId=1&left=[\"now-1h\",\"now\",\"Loki\",{\"expr\":\"{job=\\\"$app\\\"}\"},{\"ui\":[true,true,true,\"none\"]}]"
+      "url": "/explore?orgId=1&left=[\"now-1h\",\"now\",\"Loki\",{\"expr\":\"{instance=\\\"$instance\\\",container_name=~\\\"$container_name\\\"}\"},{\"ui\":[true,true,true,\"none\"]}]"
     },
     {
-      "$hashKey": "object:61",
+      "$$hashKey": "object:61",
       "icon": "external link",
       "tags": [],
       "targetBlank": true,
@@ -54,7 +54,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "palette-classic"
+            "mode": "continuous-GrYlRd"
           },
           "custom": {
             "axisBorderShow": false,
@@ -63,22 +63,24 @@
             "axisLabel": "",
             "axisPlacement": "auto",
             "barAlignment": 0,
+            "barWidthFactor": 0.6,
             "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
+            "fillOpacity": 30,
+            "gradientMode": "scheme",
             "hideFrom": {
               "legend": false,
               "tooltip": false,
               "viz": false
             },
             "insertNulls": false,
-            "lineInterpolation": "linear",
+            "lineInterpolation": "smooth",
             "lineWidth": 1,
             "pointSize": 5,
             "scaleDistribution": {
               "type": "linear"
             },
             "showPoints": "auto",
+            "showValues": false,
             "spanNulls": false,
             "stacking": {
               "group": "A",
@@ -106,18 +108,18 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 7,
+        "h": 3,
         "w": 24,
         "x": 0,
         "y": 0
       },
-      "id": 7,
+      "id": 6,
       "options": {
         "legend": {
           "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+          "displayMode": "hidden",
+          "placement": "right",
+          "showLegend": false
         },
         "tooltip": {
           "mode": "single",
@@ -130,13 +132,15 @@
             "type": "loki",
             "uid": "P8E80F9AEF21F6940"
           },
+          "direction": "backward",
           "editorMode": "code",
-          "expr": "sum(count_over_time({app=~\"$app\"} [$__interval])) by (app, status)",
+          "expr": "sum(count_over_time({instance=\"$instance\",container_name=~\"$container_name\"} |= \"$search\" [$__interval]))",
+          "legendFormat": "",
           "queryType": "range",
           "refId": "A"
         }
       ],
-      "title": "Logs Timeline",
+      "title": "",
       "transparent": true,
       "type": "timeseries"
     },
@@ -145,22 +149,32 @@
         "type": "loki",
         "uid": "P8E80F9AEF21F6940"
       },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
       "gridPos": {
         "h": 25,
         "w": 24,
         "x": 0,
-        "y": 7
+        "y": 3
       },
       "id": 2,
-      "maxDataPoints": "",
       "options": {
-        "dedupStrategy": "signature",
+        "dedupStrategy": "none",
+        "enableInfiniteScrolling": true,
         "enableLogDetails": true,
+        "fontSize": "small",
         "prettifyLogMessage": false,
         "showCommonLabels": false,
-        "showLabels": true,
+        "showControls": false,
+        "showFieldSelector": false,
+        "showLabels": false,
+        "showLevel": true,
         "showTime": true,
         "sortOrder": "Descending",
+        "timestampResolution": "ms",
+        "unwrappedColumns": false,
         "wrapLogMessage": false
       },
       "targets": [
@@ -169,14 +183,17 @@
             "type": "loki",
             "uid": "P8E80F9AEF21F6940"
           },
+          "direction": "backward",
           "editorMode": "code",
-          "expr": "{app=~\"$app\"}",
+          "expr": "{instance=\"$instance\",container_name=~\"$container_name\"} |= \"$search\" | logfmt",
           "hide": false,
           "legendFormat": "",
+          "maxLines": 5000,
           "queryType": "range",
           "refId": "A"
         }
       ],
+      "title": "",
       "transparent": true,
       "type": "logs"
     }
@@ -189,12 +206,8 @@
       {
         "current": {
           "selected": false,
-          "text": [
-            "evaluate-loki-grafana-1"
-          ],
-          "value": [
-            "evaluate-loki-grafana-1"
-          ]
+          "text": "stream-manager",
+          "value": "stream-manager"
         },
         "datasource": {
           "type": "loki",
@@ -203,12 +216,12 @@
         "definition": "",
         "hide": 0,
         "includeAll": false,
-        "label": "App",
-        "multi": true,
-        "name": "app",
+        "label": "job",
+        "multi": false,
+        "name": "job",
         "options": [],
         "query": {
-          "label": "app",
+          "label": "job",
           "refId": "LokiVariableQueryEditor-VariableQuery",
           "stream": "",
           "type": 1
@@ -217,10 +230,90 @@
         "regex": "",
         "skipUrlSync": false,
         "sort": 0,
-        "tagValuesQuery": "",
-        "tagsQuery": "",
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": false,
+          "text": "",
+          "value": ""
+        },
+        "datasource": {
+          "type": "loki",
+          "uid": "P8E80F9AEF21F6940"
+        },
+        "definition": "",
+        "hide": 0,
+        "includeAll": false,
+        "label": "instance",
+        "multi": false,
+        "name": "instance",
+        "options": [],
+        "query": {
+          "label": "instance",
+          "refId": "LokiVariableQueryEditor-VariableQuery",
+          "stream": "{job=\"$job\"}",
+          "type": 1
+        },
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "loki",
+          "uid": "P8E80F9AEF21F6940"
+        },
+        "definition": "",
+        "hide": 0,
+        "includeAll": true,
+        "label": "container_name",
+        "multi": true,
+        "name": "container_name",
+        "options": [],
+        "query": {
+          "label": "container_name",
+          "refId": "LokiVariableQueryEditor-VariableQuery",
+          "stream": "{instance=\"$instance\"}",
+          "type": 1
+        },
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
         "type": "query",
-        "useTags": false
+        "allValue": ".+"
+      },
+      {
+        "current": {
+          "selected": false,
+          "text": "",
+          "value": ""
+        },
+        "hide": 0,
+        "label": "String Match",
+        "name": "search",
+        "options": [
+          {
+            "selected": true,
+            "text": "",
+            "value": ""
+          }
+        ],
+        "query": "",
+        "skipUrlSync": false,
+        "type": "textbox"
       }
     ]
   },
@@ -242,8 +335,8 @@
       "1d"
     ]
   },
-  "timezone": "",
-  "title": "Logs / App",
+  "timezone": "browser",
+  "title": "Logs",
   "uid": "sadlil-loki-apps-dashboard",
   "version": 2,
   "weekStart": ""

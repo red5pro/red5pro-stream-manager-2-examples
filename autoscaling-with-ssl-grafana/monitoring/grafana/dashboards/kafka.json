@@ -600,7 +600,7 @@
     ]
   },
   "timezone": "browser",
-  "title": "Kafka Exporter Overview",
+  "title": "Stream Manager - Kafka metrics",
   "uid": "jwxPKIsnizx",
   "version": 2,
   "weekStart": ""

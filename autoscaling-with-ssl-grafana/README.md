@@ -40,6 +40,7 @@ If you're deploying manually (without using these Terraform modules), please fol
 * promtail
 * victoria-metrics
 * node-exporter
+* kafka-exporter
 
 ## Installation
 
@@ -113,6 +114,7 @@ LOKI_VERSION=<LOKI_IMAGE_VERSION>
 PROMTAIL_VERSION=<PROMTAIL_IMAGE_VERSION>
 VICTORIA_METRICS_VERSION=<VICTORIA_METRICS_VERSION>
 NODE_EXPORTER_VERSION=<NODE_EXPORTER_VERSION>
+KAFKA_EXPORTER_VERSION=<KAFKA_EXPORTER_VERSION>
 ```
 
 * `R5AS_AUTH_SECRET` - Authentication secret used to create and authenticate JWTs. Example: `12345abcd`
@@ -138,6 +140,7 @@ NODE_EXPORTER_VERSION=<NODE_EXPORTER_VERSION>
 * `LOKI_VERSION` - Specify the version of Loki image to be used: `latest`
 * `PROMTAIL_VERSION` - Specify the version of promtail image to be used: `latest`
 * `NODE_EXPORTER_VERSION` - Specify the version of promtail image to be used: `latest`
+* `KAFKA_EXPORTER_VERSION` - Specify the version of kafka-exporter image to be used: `latest`
 
 ## Monitoring access
 
@@ -152,7 +155,7 @@ openssl rand -hex 32
 * Remote nodes can only send data. Every request needs the header `Authorization: Bearer <token>`:
   * logs: `https://<TRAEFIK_HOST>/loki/api/v1/push` with `MON_LOKI_TOKEN`
   * metrics (Prometheus remote write): `https://<TRAEFIK_HOST>/api/v1/write` with `MON_PROM_TOKEN`
-* Loki stores logs in the `loki-data` Docker volume and keeps them for 30 days, the same as metrics. Change `retention_period` in `monitoring/loki-config.yaml` to adjust this.
+* Loki stores logs in the `loki-data` Docker volume and keeps them for 30 days, the same as metrics. Change `retention_period` in `monitoring/loki-config.yaml` to adjust this. Loki stops accepting new logs when the disk is 90% full, so watch the free disk space.
 * Grafana, Loki and VictoriaMetrics do not publish ports on the host. Read logs and metrics through Grafana.
 
 ### Monitoring configuration files
@@ -167,6 +170,19 @@ openssl rand -hex 32
 | `grafana/datasources.yaml` | Grafana data sources |
 | `grafana/dashboards.yaml` | Grafana dashboard provider |
 | `grafana/dashboards/*.json` | Grafana dashboards |
+
+Dashboards:
+
+| Dashboard | Shows |
+| --- | --- |
+| Main | Node groups, streams, subscribers and autoscaling |
+| Streams | Stream statistics and node states |
+| Stream Manager - Video Packagers | Packaging coverage, errors and load of the video packager nodes. The error log panel needs the logs of these nodes in Loki, with the label `container_name="as-video-packager"` |
+| Stream Manager - Kafka metrics | Messages, consumer lag and partitions, from `kafka-exporter` |
+| Logs | Container logs with a text search |
+| Node Exporter Full | CPU, memory, disk and network of the server |
+
+Promtail adds the labels `job`, `instance` and `container_name` to the logs. Use the same labels for logs that you send from other servers, so that the Logs dashboard can show them.
 
 After you change a file, recreate the service that uses it, for example `docker compose up -d --force-recreate loki`.
 
@@ -208,6 +224,7 @@ LOKI_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
+KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
@@ -269,6 +286,7 @@ LOKI_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
+KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
@@ -455,6 +473,7 @@ LOKI_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
+KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
@@ -493,6 +512,7 @@ LOKI_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
+KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
@@ -535,6 +555,7 @@ LOKI_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
+KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444

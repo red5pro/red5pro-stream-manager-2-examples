@@ -21,6 +21,12 @@ one_line() {
 command -v openssl >/dev/null || fail "openssl is not installed"
 [ -f docker-compose.yml ] || fail "run this script in the directory with docker-compose.yml"
 [ -f docker-compose.kafka-sasl-ssl.yml ] || fail "copy docker-compose.kafka-sasl-ssl.yml to this directory first"
+compose_files=docker-compose.yml:docker-compose.kafka-sasl-ssl.yml
+if grep -q '^  kafka-exporter:' docker-compose.yml; then
+    [ -f docker-compose.kafka-exporter-sasl-ssl.yml ] ||
+        fail "copy docker-compose.kafka-exporter-sasl-ssl.yml to this directory first"
+    compose_files=$compose_files:docker-compose.kafka-exporter-sasl-ssl.yml
+fi
 [ -f "$ENV_FILE" ] || fail "$ENV_FILE not found"
 [ ! -e "$CERTS_DIR/kafka-ca.pem" ] || fail "$CERTS_DIR/kafka-ca.pem already exists"
 if grep -qE '^(COMPOSE_FILE|KAFKA_SSL_|KAFKA_ADMIN_|KAFKA_CLIENT_)' "$ENV_FILE"; then
@@ -74,7 +80,7 @@ chmod 644 "$CERTS_DIR/kafka-ca.pem"
 cat >>"$ENV_FILE" <<EOF
 
 ### KAFKA SASL_SSL BLOCK ###
-COMPOSE_FILE=docker-compose.yml:docker-compose.kafka-sasl-ssl.yml
+COMPOSE_FILE=$compose_files
 KAFKA_ADMIN_USERNAME=admin
 KAFKA_ADMIN_PASSWORD=$(openssl rand -hex 32)
 KAFKA_CLIENT_USERNAME=client

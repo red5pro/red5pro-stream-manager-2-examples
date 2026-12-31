@@ -41,6 +41,7 @@ mkdir -p /usr/local/stream-manager
 
 3. Copy the files from this folder into the newly created `/usr/local/stream-manager` directory.
 4. Block container access to the cloud instance metadata service. Follow [Instance metadata protection](../README.md#instance-metadata-protection) in the root README before you start the stack.
+5. Allow access to the Kafka port `9092` only from your Red5 Pro nodes, and close port `9997`. Follow [Kafka access](../README.md#kafka-access) in the root README. To add TLS and a login to Kafka, see [kafka-sasl-ssl](../kafka-sasl-ssl/README.md).
 
 ## Generate the AS-Admin Secrets Encryption Key
 

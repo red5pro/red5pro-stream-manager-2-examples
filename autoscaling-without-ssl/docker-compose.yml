@@ -133,7 +133,7 @@ services:
         condition: service_healthy
       as-autoscale-service:
         condition: service_healthy
-    ports:
+    expose:
       - 8080
     deploy:
       replicas: 1
@@ -262,8 +262,8 @@ services:
     depends_on:
       as-kafka-init:
         condition: service_healthy
-    ports:
-      - 9080:8080
+    expose:
+      - 8080
     environment:
       R5AS_SECRETS_KEY_FILE: ${R5AS_SECRETS_KEY_FILE:-/run/secrets/r5as-secrets.key}
       R5AS_REPLICATION_FACTOR: ${R5AS_REPLICATION_FACTOR:-1}
@@ -319,8 +319,8 @@ services:
       timeout: 60s
       retries: 18  # 3 mins
       start_period: 300s  # grace period, not minimum
-    ports:
-      - "8080"
+    expose:
+      - 8080
     environment:
       R5AS_AUTOSCALE_PARTITIONS: ${R5AS_AUTOSCALE_PARTITIONS:-1}
       R5AS_REPLICATION_FACTOR: ${R5AS_REPLICATION_FACTOR:-1}
@@ -404,8 +404,8 @@ services:
   as-auth:
     image: red5pro/as-auth:${AS_VERSION:-latest}
     restart: unless-stopped
-    ports:
-      - 10080:8080
+    expose:
+      - 8080
     environment:
       R5AS_AUTH_SECRET: ${R5AS_AUTH_SECRET:?R5AS_AUTH_SECRET is not set}
       R5AS_AUTH_JWT_TTL_MINUTES: ${R5AS_AUTH_JWT_TTL_MINUTES:-800}
@@ -523,8 +523,8 @@ services:
          condition: service_started
        as-admin:
          condition: service_started
-     ports:
-       - 12080:80
+     expose:
+       - 80
      logging:
        driver: "json-file"
        options:

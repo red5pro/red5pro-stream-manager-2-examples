@@ -180,7 +180,7 @@ Promtail adds the labels `job`, `instance` and `container_name` to the logs. Use
 
 After you change a file, recreate the service that uses it, for example `docker compose up -d --force-recreate loki`.
 
-> **Upgrading an existing deployment?** Earlier versions of this example used fixed, publicly known tokens, opened Grafana and Kafka UI without a login and published the monitoring ports. Kafka UI is no longer part of this example. Add the variables above to `.env`, replace `docker-compose.yml`, copy the files from `monitoring`, run `docker compose up -d --remove-orphans` (without this flag the old `kafka-ui` container keeps running), then update the token on every node that sends logs or metrics. MinIO is no longer used: logs collected earlier stay in `./monitoring/minio-data` and are not shown in Grafana.
+> **Upgrading an existing deployment?** Earlier versions of this example used fixed, publicly known tokens, opened Grafana and Kafka UI without a login and published the monitoring ports. Kafka UI is no longer part of this example. The services no longer publish ports `9080`, `10080` and `12080` on the host: use the Traefik address instead. Add the variables above to `.env`, replace `docker-compose.yml`, copy the files from `monitoring`, run `docker compose up -d --remove-orphans` (without this flag the old `kafka-ui` container keeps running), then update the token on every node that sends logs or metrics. MinIO is no longer used: logs collected earlier stay in `./monitoring/minio-data` and are not shown in Grafana.
 
 ## Cloud variables for as-terraform service
 

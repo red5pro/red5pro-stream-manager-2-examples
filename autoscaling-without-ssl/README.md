@@ -101,7 +101,7 @@ R5P_LICENSE_KEY=<LICENSE_KEY>
 * `TRAEFIK_HOST` - The public IP address of the Stream Manager 2.0 instance (server). Example: `1.2.3.4`
 * `R5P_LICENSE_KEY` - Red5 Pro license key which will be using on the Red5 Pro nodes. It should be active [Red5 Pro license key](https://account.red5.net/overview), Startup Pro level or higher.
 
-> **Upgrading an existing deployment?** Kafka UI is no longer part of this example. After you replace `docker-compose.yml`, run `docker compose up -d --remove-orphans`: without this flag the old `kafka-ui` container keeps running, and earlier versions opened it without a login. You can delete the `KAFKA_UI_*` variables from `.env`.
+> **Upgrading an existing deployment?** Kafka UI is no longer part of this example. After you replace `docker-compose.yml`, run `docker compose up -d --remove-orphans`: without this flag the old `kafka-ui` container keeps running, and earlier versions opened it without a login. You can delete the `KAFKA_UI_*` variables from `.env`. The services no longer publish ports `9080`, `10080` and `12080` on the host: use the Traefik address instead.
 
 ## Cloud variables for as-terraform service
 

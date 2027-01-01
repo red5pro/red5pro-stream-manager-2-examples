@@ -133,7 +133,7 @@ services:
         condition: service_healthy
       as-autoscale-service:
         condition: service_healthy
-    ports:
+    expose:
       - 8080
     deploy:
       replicas: 1
@@ -260,8 +260,8 @@ services:
     depends_on:
       as-kafka-init:
         condition: service_healthy
-    ports:
-      - 9080:8080
+    expose:
+      - 8080
     environment:
       R5AS_SECRETS_KEY_FILE: ${R5AS_SECRETS_KEY_FILE:-/run/secrets/r5as-secrets.key}
       R5AS_REPLICATION_FACTOR: ${R5AS_REPLICATION_FACTOR:-1}
@@ -317,8 +317,8 @@ services:
       timeout: 60s
       retries: 18  # 3 mins
       start_period: 300s  # grace period, not minimum
-    ports:
-      - "8080"
+    expose:
+      - 8080
     environment:
       R5AS_AUTOSCALE_PARTITIONS: ${R5AS_AUTOSCALE_PARTITIONS:-1}
       R5AS_REPLICATION_FACTOR: ${R5AS_REPLICATION_FACTOR:-1}
@@ -400,8 +400,8 @@ services:
   as-auth:
     image: red5pro/as-auth:${AS_VERSION:-latest}
     restart: unless-stopped
-    ports:
-      - 10080:8080
+    expose:
+      - 8080
     environment:
       R5AS_AUTH_SECRET: ${R5AS_AUTH_SECRET:?R5AS_AUTH_SECRET is not set}
       R5AS_AUTH_JWT_TTL_MINUTES: ${R5AS_AUTH_JWT_TTL_MINUTES:-800}
@@ -525,8 +525,8 @@ services:
          condition: service_started
        as-admin:
          condition: service_started
-     ports:
-       - 12080:80
+     expose:
+       - 80
      logging:
        driver: "json-file"
        options:
@@ -569,6 +569,7 @@ services:
 
   vmauth:
     image: victoriametrics/vmauth:${VICTORIA_METRICS_VMAUTH_VERSION:-v1.117.1}
+    restart: unless-stopped
     command: "-auth.config=/etc/vmauth/vm-auth-config.yaml"
     environment:
       MON_LOKI_TOKEN: ${MON_LOKI_TOKEN:?MON_LOKI_TOKEN is not set}
@@ -588,6 +589,7 @@ services:
 
   grafana:
     image: grafana/grafana:${GRAFANA_VERSION:-latest}
+    restart: unless-stopped
     environment:
       - GF_PATHS_PROVISIONING=/etc/grafana/provisioning
       - GF_AUTH_ANONYMOUS_ENABLED=false
@@ -630,6 +632,7 @@ services:
 
   loki:
     image: grafana/loki:${LOKI_VERSION:-latest}
+    restart: unless-stopped
     command: "-config.file=/etc/loki/config.yaml"
     configs:
       - source: loki-config
@@ -644,6 +647,7 @@ services:
 
   promtail:
     image: grafana/promtail:${PROMTAIL_VERSION:-latest}
+    restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
@@ -662,6 +666,7 @@ services:
  
   victoria-metrics:
     image: victoriametrics/victoria-metrics:${VICTORIA_METRICS_VERSION:-v1.117.1}
+    restart: unless-stopped
     command: -storageDataPath=/victoria-metrics-data -httpListenAddr=:8428 -retentionPeriod=30d -promscrape.config=/etc/vmagent/victoria-metrics-docker-scrape.yaml
     volumes:
       - ./monitoring/victoria-metrics-data:/victoria-metrics-data

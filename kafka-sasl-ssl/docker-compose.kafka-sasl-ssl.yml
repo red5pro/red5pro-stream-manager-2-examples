@@ -1,0 +1,60 @@
+---
+# Adds TLS and a login to the Kafka broker of any example in this repository.
+# Load it together with docker-compose.yml, see README.md.
+
+x-kafka-client: &kafka-client
+  R5AS_SECURITY_PROTOCOL_CONFIG: SASL_SSL
+  R5AS_SSL_KEYSTORE_TYPE_CONFIG: PEM
+  R5AS_SSL_TRUSTSTORE_TYPE_CONFIG: PEM
+  R5AS_SSL_CA_CERTIFICATE: ${KAFKA_SSL_CA_CERTIFICATE:?Run generate-kafka-credentials.sh first}
+  R5AS_SASL_USERNAME: ${KAFKA_CLIENT_USERNAME:?Run generate-kafka-credentials.sh first}
+  R5AS_SASL_PASSWORD: ${KAFKA_CLIENT_PASSWORD:?Run generate-kafka-credentials.sh first}
+  R5AS_SASL_ENABLED_MECHANISMS: PLAIN
+
+services:
+  kafka0:
+    environment:
+      KAFKA_LISTENERS: INTERNAL://kafka0:29092,CONTROLLER://kafka0:29093,EXTERNAL://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka0:29092,EXTERNAL://${KAFKA_HOST:?KAFKA_HOST is not set}:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:SASL_SSL,CONTROLLER:SASL_SSL,EXTERNAL:SASL_SSL
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: PLAIN
+      KAFKA_SASL_MECHANISM_CONTROLLER_PROTOCOL: PLAIN
+      KAFKA_LISTENER_NAME_INTERNAL_PLAIN_SASL_JAAS_CONFIG: &broker-jaas >-
+        org.apache.kafka.common.security.plain.PlainLoginModule required
+        username="${KAFKA_ADMIN_USERNAME:?Run generate-kafka-credentials.sh first}"
+        password="${KAFKA_ADMIN_PASSWORD:?Run generate-kafka-credentials.sh first}"
+        user_${KAFKA_ADMIN_USERNAME}="${KAFKA_ADMIN_PASSWORD}"
+        user_${KAFKA_CLIENT_USERNAME}="${KAFKA_CLIENT_PASSWORD}";
+      KAFKA_LISTENER_NAME_EXTERNAL_PLAIN_SASL_JAAS_CONFIG: *broker-jaas
+      KAFKA_LISTENER_NAME_CONTROLLER_PLAIN_SASL_JAAS_CONFIG: *broker-jaas
+      KAFKA_SSL_KEYSTORE_TYPE: PEM
+      KAFKA_SSL_KEYSTORE_KEY: ${KAFKA_SSL_KEYSTORE_KEY:?Run generate-kafka-credentials.sh first}
+      KAFKA_SSL_KEYSTORE_CERTIFICATE_CHAIN: ${KAFKA_SSL_KEYSTORE_CERTIFICATE_CHAIN:?Run generate-kafka-credentials.sh first}
+      KAFKA_SSL_TRUSTSTORE_TYPE: PEM
+      KAFKA_SSL_TRUSTSTORE_CERTIFICATES: ${KAFKA_SSL_CA_CERTIFICATE:?Run generate-kafka-credentials.sh first}
+
+  as-kafka-init:
+    environment:
+      <<: *kafka-client
+
+  as-admin:
+    environment:
+      <<: *kafka-client
+
+  as-terraform:
+    environment:
+      <<: *kafka-client
+
+  as-proxy:
+    environment:
+      <<: *kafka-client
+
+  as-autoscale-service:
+    environment:
+      <<: *kafka-client
+
+  as-streams:
+    environment:
+      <<: *kafka-client

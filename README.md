@@ -7,6 +7,7 @@ This repository contains Docker Compose configuration examples for deploying Red
 - **autoscaling-with-ssl** - Stream Manager 2.0 with SSL certificate and HTTPS support
 - **autoscaling-without-ssl** - Stream Manager 2.0 without SSL (for load balancer SSL termination)
 - **autoscaling-with-ssl-grafana** - Stream Manager 2.0 with SSL plus Grafana monitoring system
+- **kafka-sasl-ssl** - Add-on for any example above: Kafka with TLS and authentication
 
 ## Recommended: Use Terraform Modules
 
@@ -86,6 +87,19 @@ docker compose exec as-admin curl -s -m 5 http://169.254.169.254/ ; echo "exit: 
 # From the host: must answer
 curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://169.254.169.254/
 ```
+
+## Kafka access
+
+Kafka runs on the Stream Manager instance, and the Red5 Pro nodes connect to it. In the default configuration it has no encryption and no login, so anyone who can reach the port can read and change the state of the Stream Manager. Limit access in the firewall of your cloud (security group, NSG, VPC firewall) before you start the stack:
+
+| Port | Allow from |
+| --- | --- |
+| `9092/tcp` (Kafka) | Private addresses of the Red5 Pro nodes and of the Stream Manager instance only |
+
+- Use the private IP address of the instance as `KAFKA_HOST`, so that Kafka traffic stays inside your network.
+- Do not rely on `ufw` on the instance: Docker publishes ports with its own `iptables` rules, and `ufw` does not filter them.
+
+To add TLS and a login to Kafka, follow [kafka-sasl-ssl](kafka-sasl-ssl/README.md). We recommend it for production, together with the firewall rules.
 
 ## Relevant Links
 

@@ -27,7 +27,6 @@ If you're deploying manually (without using these Terraform modules), please fol
 * as-streams
 * reverse-proxy
 * as-testbeds
-* kafka-ui
 * as-debug-ui
 
 ## Installation
@@ -41,6 +40,7 @@ mkdir -p /usr/local/stream-manager
 
 3. Copy the files from this folder into the newly created `/usr/local/stream-manager` directory.
 4. Block container access to the cloud instance metadata service. Follow [Instance metadata protection](../README.md#instance-metadata-protection) in the root README before you start the stack.
+5. Allow access to the Kafka port `9092` only from your Red5 Pro nodes. Follow [Kafka access](../README.md#kafka-access) in the root README. To add TLS and a login to Kafka, see [kafka-sasl-ssl](../kafka-sasl-ssl/README.md).
 
 ## Generate the AS-Admin Secrets Encryption Key
 
@@ -56,8 +56,13 @@ mkdir -p /usr/local/stream-manager/keys
 
 ```bash
 openssl rand -base64 32 > /usr/local/stream-manager/keys/r5as-secrets.key
+chown 10001:10001 /usr/local/stream-manager/keys/r5as-secrets.key
 chmod 400 /usr/local/stream-manager/keys/r5as-secrets.key
 ```
+
+The Stream Manager containers run as user `10001`, not as root, so this user has to own the key file.
+
+> **Upgrading an existing deployment?** Run the `chown` command above for the existing key and keep the key itself: without it the services cannot decrypt the stored secrets. Also replace `docker-compose.yml`, because the old one points to a state directory that only root can use.
 
 > **Deploying more than one Stream Manager instance sharing the same Kafka cluster?** Generate the key once and copy the exact same `r5as-secrets.key` file to every instance. All instances must use an identical key, since they share one Kafka-backed secret store.
 
@@ -72,14 +77,15 @@ Follow these steps to set up the environment:
 
 This will ensure that Docker Compose can read the environment variables correctly during deployment.
 
+Passwords and the authentication secret are empty in the file, and the stack does not start until you set them. Generate a separate value for each one with `openssl rand -hex 32`.
+
 ```conf
-R5AS_AUTH_SECRET=<SECRET_KEY>
+R5AS_AUTH_SECRET=
 R5AS_AUTH_USER=<USER_NAME>
-R5AS_AUTH_PASS=<PASSWORD>
+R5AS_AUTH_PASS=
 R5AS_PROXY_USER=<PROXY_USER>
-R5AS_PROXY_PASS=<PROXY_PASSWORD>
+R5AS_PROXY_PASS=
 R5AS_CLOUD_PLATFORM_TYPE=<PLATFORM_TYPE>
-KAFKA_UI_VERSION=<KAFKA_IMAGE_VERSION>
 KAFKA_HOST=<PRIVATE_IP>
 TRAEFIK_HOST=<PUBLIC_IP>
 R5P_LICENSE_KEY=<LICENSE_KEY>
@@ -94,7 +100,8 @@ R5P_LICENSE_KEY=<LICENSE_KEY>
 * `KAFKA_HOST` - Kafka server IP address. In this deployment Kafka server on the Stream Manager 2.0 instance so you will need to set Private IP address of this instance. Example: `10.0.0.1`
 * `TRAEFIK_HOST` - The public IP address of the Stream Manager 2.0 instance (server). Example: `1.2.3.4`
 * `R5P_LICENSE_KEY` - Red5 Pro license key which will be using on the Red5 Pro nodes. It should be active [Red5 Pro license key](https://account.red5.net/overview), Startup Pro level or higher.
-* `KAFKA_UI_VERSION` - Specify the version of Kafka image to be used: `latest`
+
+> **Upgrading an existing deployment?** Kafka UI is no longer part of this example. After you replace `docker-compose.yml`, run `docker compose up -d --remove-orphans`: without this flag the old `kafka-ui` container keeps running, and earlier versions opened it without a login. You can delete the `KAFKA_UI_*` variables from `.env`. The services no longer publish ports `9080`, `10080` and `12080` on the host: use the Traefik address instead.
 
 ## Cloud variables for as-terraform service
 
@@ -124,7 +131,6 @@ R5AS_AUTH_PASS=password
 R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=OCI
-KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=1.2.3.4
 R5P_LICENSE_KEY=1111-2222-3333-4444
@@ -144,6 +150,12 @@ mkdir -p /usr/local/stream-manager/keys
 
 2. Generate an Oracle Cloud API private key and place it at `/usr/local/stream-manager/keys/oracle_private_api_key.pem`. Follow the [docs](https://docs.oracle.com/en-us/iaas/Content/API/Concepts/apisigningkey.htm#two)
 3. Generate an SSH key pair and place the public key at `/usr/local/stream-manager/keys/red5pro_ssh_public_key.pub`. This key will be used for SSH connections to Red5 Pro nodes. You can generate the SSH key pair using `ssh-keygen` on Linux or macOS. Alternatively, you can use the same `*.pub` key that was used to deploy the Stream Manager 2.0 instance.
+4. Make both files readable for the `as-terraform` container, which runs as user `10001`:
+
+```bash
+chown 10001:10001 /usr/local/stream-manager/keys/oracle_private_api_key.pem /usr/local/stream-manager/keys/red5pro_ssh_public_key.pub
+chmod 400 /usr/local/stream-manager/keys/oracle_private_api_key.pem
+```
 
 ### AWS specific variables
 
@@ -166,7 +178,6 @@ R5AS_AUTH_PASS=password
 R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=AWS
-KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=1.2.3.4
 R5P_LICENSE_KEY=1111-2222-3333-4444
@@ -339,7 +350,6 @@ R5AS_AUTH_PASS=password
 R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=LINODE
-KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=1.2.3.4
 R5P_LICENSE_KEY=1111-2222-3333-4444
@@ -364,7 +374,6 @@ R5AS_AUTH_PASS=password
 R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=GCP
-KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=1.2.3.4
 R5P_LICENSE_KEY=1111-2222-3333-4444
@@ -393,7 +402,6 @@ R5AS_AUTH_PASS=password
 R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=DO
-KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=1.2.3.4
 R5P_LICENSE_KEY=1111-2222-3333-4444

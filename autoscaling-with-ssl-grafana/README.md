@@ -32,15 +32,14 @@ If you're deploying manually (without using these Terraform modules), please fol
 * as-streams
 * reverse-proxy
 * as-testbeds
-* kafka-ui
 * as-debug-ui
 * vmauth
 * grafana
 * loki
-* minio
 * promtail
 * victoria-metrics
 * node-exporter
+* kafka-exporter
 
 ## Installation
 
@@ -51,8 +50,9 @@ If you're deploying manually (without using these Terraform modules), please fol
 mkdir -p /usr/local/stream-manager
 ```
 
-3. Copy the files from this folder into the newly created `/usr/local/stream-manager` directory.
+3. Copy the files from this folder, including the `monitoring` directory, into the newly created `/usr/local/stream-manager` directory.
 4. Block container access to the cloud instance metadata service. Follow [Instance metadata protection](../README.md#instance-metadata-protection) in the root README before you start the stack.
+5. Allow access to the Kafka port `9092` only from your Red5 Pro nodes. Follow [Kafka access](../README.md#kafka-access) in the root README. To add TLS and a login to Kafka, see [kafka-sasl-ssl](../kafka-sasl-ssl/README.md).
 
 ## Generate the AS-Admin Secrets Encryption Key
 
@@ -68,8 +68,13 @@ mkdir -p /usr/local/stream-manager/keys
 
 ```bash
 openssl rand -base64 32 > /usr/local/stream-manager/keys/r5as-secrets.key
+chown 10001:10001 /usr/local/stream-manager/keys/r5as-secrets.key
 chmod 400 /usr/local/stream-manager/keys/r5as-secrets.key
 ```
+
+The Stream Manager containers run as user `10001`, not as root, so this user has to own the key file.
+
+> **Upgrading an existing deployment?** Run the `chown` command above for the existing key and keep the key itself: without it the services cannot decrypt the stored secrets. Also replace `docker-compose.yml`, because the old one points to a state directory that only root can use.
 
 > **Deploying more than one Stream Manager instance sharing the same Kafka cluster?** Generate the key once and copy the exact same `r5as-secrets.key` file to every instance. All instances must use an identical key, since they share one Kafka-backed secret store.
 
@@ -84,25 +89,30 @@ Follow these steps to set up the environment:
 
 This will ensure that Docker Compose can read the environment variables correctly during deployment.
 
+Passwords, monitoring tokens and the authentication secret are empty in the file, and the stack does not start until you set them. Generate a separate value for each one with `openssl rand -hex 32`.
+
 ```conf
-R5AS_AUTH_SECRET=<SECRET_KEY>
+R5AS_AUTH_SECRET=
 R5AS_AUTH_USER=<USER_NAME>
-R5AS_AUTH_PASS=<PASSWORD>
+R5AS_AUTH_PASS=
 R5AS_PROXY_USER=<PROXY_USER>
-R5AS_PROXY_PASS=<PROXY_PASSWORD>
+R5AS_PROXY_PASS=
 R5AS_CLOUD_PLATFORM_TYPE=<PLATFORM_TYPE>
 KAFKA_HOST=<PRIVATE_IP>
 TRAEFIK_HOST=<DNS_NAME>
 TRAEFIK_SSL_EMAIL=<EMAIL>
 R5P_LICENSE_KEY=<LICENSE_KEY>
-KAFKA_UI_VERSION=<KAFKA_UI_VERSION>
+GRAFANA_ADMIN_USER=<GRAFANA_ADMIN_USER>
+GRAFANA_ADMIN_PASSWORD=
+MON_LOKI_TOKEN=
+MON_PROM_TOKEN=
 VICTORIA_METRICS_VMAUTH_VERSION=<VICTORIA_METRICS_VMAUTH_VERSION>
 GRAFANA_VERSION=<GRAFANA_IMAGE_VERSION>
 LOKI_VERSION=<LOKI_IMAGE_VERSION>
-MINIO_VERSION=<MINIO_IMAGE_VERSION>
 PROMTAIL_VERSION=<PROMTAIL_IMAGE_VERSION>
 VICTORIA_METRICS_VERSION=<VICTORIA_METRICS_VERSION>
 NODE_EXPORTER_VERSION=<NODE_EXPORTER_VERSION>
+KAFKA_EXPORTER_VERSION=<KAFKA_EXPORTER_VERSION>
 ```
 
 * `R5AS_AUTH_SECRET` - Authentication secret used to create and authenticate JWTs. Example: `12345abcd`
@@ -115,14 +125,62 @@ NODE_EXPORTER_VERSION=<NODE_EXPORTER_VERSION>
 * `TRAEFIK_HOST` - Stream Manager 2.0 domain name: This should be the same domain name you used to create the DNS record. Example: `red5pro-sm2.example.com`
 * `TRAEFIK_SSL_EMAIL` - The email address that will be used for the SSL certificate.
 * `R5P_LICENSE_KEY` - Red5 Pro license key which will be using on the Red5 Pro nodes. It should be active [Red5 Pro license key](https://account.red5.net/overview), Startup Pro level or higher.
-* `KAFKA_UI_VERSION` - Specify the version of Kafka image to be used: `latest`
+* `GRAFANA_ADMIN_USER` - Grafana admin user name. Default: `admin`
+* `GRAFANA_ADMIN_PASSWORD` - Grafana admin password. Required.
+* `MON_LOKI_TOKEN` - Token that remote nodes use to send logs. Required. See [Monitoring access](#monitoring-access).
+* `MON_PROM_TOKEN` - Token that remote nodes use to send metrics. Required, must differ from `MON_LOKI_TOKEN`.
 * `VICTORIA_METRICS_VMAUTH_VERSION` - Specify the version of victoria metrics vmauth image to be used: `v1.117.1`
 * `VICTORIA_METRICS_VERSION` - Specify the version of victoria metrics image to be used: `v1.117.1`
 * `GRAFANA_VERSION` - Specify the version of grafana image to be used: `latest`
 * `LOKI_VERSION` - Specify the version of Loki image to be used: `latest`
-* `MINIO_VERSION` - Specify the version of minio image to be used: `latest`
 * `PROMTAIL_VERSION` - Specify the version of promtail image to be used: `latest`
 * `NODE_EXPORTER_VERSION` - Specify the version of promtail image to be used: `latest`
+* `KAFKA_EXPORTER_VERSION` - Specify the version of kafka-exporter image to be used: `latest`
+
+## Monitoring access
+
+Generate a separate value for `GRAFANA_ADMIN_PASSWORD`, `MON_LOKI_TOKEN` and `MON_PROM_TOKEN`:
+
+```bash
+openssl rand -hex 32
+```
+
+* Grafana is available at `https://<TRAEFIK_HOST>/grafana` and requires a login.
+* Remote nodes can only send data. Every request needs the header `Authorization: Bearer <token>`:
+  * logs: `https://<TRAEFIK_HOST>/loki/api/v1/push` with `MON_LOKI_TOKEN`
+  * metrics (Prometheus remote write): `https://<TRAEFIK_HOST>/api/v1/write` with `MON_PROM_TOKEN`
+* Loki stores logs in the `loki-data` Docker volume and keeps them for 30 days, the same as metrics. Change `retention_period` in `monitoring/loki-config.yaml` to adjust this. Loki stops accepting new logs when the disk is 90% full, so watch the free disk space.
+* Grafana, Loki and VictoriaMetrics do not publish ports on the host. Read logs and metrics through Grafana.
+
+### Monitoring configuration files
+
+| Path in `monitoring/` | Used by |
+| --- | --- |
+| `vm-auth-config.yaml` | vmauth: tokens and allowed routes |
+| `loki-config.yaml` | Loki |
+| `promtail-config.yaml` | Promtail |
+| `victoria-metrics-scrape.yaml` | VictoriaMetrics scrape targets |
+| `grafana/grafana.ini` | Grafana server settings |
+| `grafana/datasources.yaml` | Grafana data sources |
+| `grafana/dashboards.yaml` | Grafana dashboard provider |
+| `grafana/dashboards/*.json` | Grafana dashboards |
+
+Dashboards:
+
+| Dashboard | Shows |
+| --- | --- |
+| Main | Node groups, streams, subscribers and autoscaling |
+| Streams | Stream statistics and node states |
+| Stream Manager - Video Packagers | Packaging coverage, errors and load of the video packager nodes. The error log panel needs the logs of these nodes in Loki, with the label `container_name="as-video-packager"` |
+| Stream Manager - Kafka metrics | Messages, consumer lag and partitions, from `kafka-exporter` |
+| Logs | Container logs with a text search |
+| Node Exporter Full | CPU, memory, disk and network of the server |
+
+Promtail adds the labels `job`, `instance` and `container_name` to the logs. Use the same labels for logs that you send from other servers, so that the Logs dashboard can show them.
+
+After you change a file, recreate the service that uses it, for example `docker compose up -d --force-recreate loki`.
+
+> **Upgrading an existing deployment?** Earlier versions of this example used fixed, publicly known tokens, opened Grafana and Kafka UI without a login and published the monitoring ports. Kafka UI is no longer part of this example. The services no longer publish ports `9080`, `10080` and `12080` on the host: use the Traefik address instead. Add the variables above to `.env`, replace `docker-compose.yml`, copy the files from `monitoring`, run `docker compose up -d --remove-orphans` (without this flag the old `kafka-ui` container keeps running), then update the token on every node that sends logs or metrics. MinIO is no longer used: logs collected earlier stay in `./monitoring/minio-data` and are not shown in Grafana.
 
 ## Cloud variables for as-terraform service
 
@@ -153,17 +211,20 @@ R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=OCI
 KAFKA_HOST=10.0.0.1
-KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
-MINIO_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
+KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
+MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
+MON_PROM_TOKEN=<MON_PROM_TOKEN>
 OCI_TENANCY_OCID=ocid1.tenancy.oc1..aaaaaaaaxxxxxxxxyyyyyyyyyzzzzzzzz
 OCI_USER_OCID=ocid1.user.oc1..aaaaaaaaxxxxxxxxyyyyyyyyyzzzzzzzz
 OCI_COMPARTMENT_ID=ocid1.compartment.oc1..aaaaaaaaxxxxxxxxyyyyyyyyyzzzzzzzz
@@ -180,6 +241,12 @@ mkdir -p /usr/local/stream-manager/keys
 
 2. Generate an Oracle Cloud API private key and place it at `/usr/local/stream-manager/keys/oracle_private_api_key.pem`. Follow the [docs](https://docs.oracle.com/en-us/iaas/Content/API/Concepts/apisigningkey.htm#two)
 3. Generate an SSH key pair and place the public key at `/usr/local/stream-manager/keys/red5pro_ssh_public_key.pub`. This key will be used for SSH connections to Red5 Pro nodes. You can generate the SSH key pair using `ssh-keygen` on Linux or macOS. Alternatively, you can use the same `*.pub` key that was used to deploy the Stream Manager 2.0 instance.
+4. Make both files readable for the `as-terraform` container, which runs as user `10001`:
+
+```bash
+chown 10001:10001 /usr/local/stream-manager/keys/oracle_private_api_key.pem /usr/local/stream-manager/keys/red5pro_ssh_public_key.pub
+chmod 400 /usr/local/stream-manager/keys/oracle_private_api_key.pem
+```
 
 ### AWS specific variables
 
@@ -203,17 +270,20 @@ R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=AWS
 KAFKA_HOST=10.0.0.1
-KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
-MINIO_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
+KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
+MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
+MON_PROM_TOKEN=<MON_PROM_TOKEN>
 AWS_SSH_KEY_PAIR=example-ssh-key-name
 AWS_ENABLE_ROOT_VOLUME_BLOCK_ENCRYPTION=true
 ```
@@ -384,17 +454,20 @@ R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=LINODE
 KAFKA_HOST=10.0.0.1
-KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
-MINIO_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
+KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
+MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
+MON_PROM_TOKEN=<MON_PROM_TOKEN>
 LINODE_API_TOKEN=example123xyz456token789
 LINODE_SSH_KEY_NAME=example-ssh-key-name
 ```
@@ -417,17 +490,20 @@ R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=GCP
 KAFKA_HOST=10.0.0.1
-KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
-MINIO_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
+KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
+MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
+MON_PROM_TOKEN=<MON_PROM_TOKEN>
 GCP_PROJECT_ID=example-gcp-project-name
 ```
 
@@ -454,17 +530,20 @@ R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=GCP
 KAFKA_HOST=10.0.0.1
-KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
-MINIO_VERSION=latest
 PROMTAIL_VERSION=latest
 VICTORIA_METRICS_VERSION=v1.117.1
 NODE_EXPORTER_VERSION=latest
+KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
+MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
+MON_PROM_TOKEN=<MON_PROM_TOKEN>
 DIGITAL_OCEAN_API_TOKEN=dop_v1_xxxxxxxx
 DIGITAL_OCEAN_SSH_KEY_NAME=example-ssh-key-name
 DIGITAL_OCEAN_PROJECT_NAME=example-do-project-name

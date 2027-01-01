@@ -1,0 +1,21 @@
+---
+# Only for examples that run kafka-exporter (autoscaling-with-ssl-grafana).
+# Load it after docker-compose.kafka-sasl-ssl.yml, see README.md.
+
+services:
+  kafka-exporter:
+    command:
+      - --kafka.server=kafka0:29092
+      - --sasl.enabled
+      - --sasl.mechanism=plain
+      - --sasl.username=${KAFKA_CLIENT_USERNAME:?Run generate-kafka-credentials.sh first}
+      - --sasl.password=${KAFKA_CLIENT_PASSWORD:?Run generate-kafka-credentials.sh first}
+      - --tls.enabled
+      - --tls.ca-file=/etc/kafka-exporter/kafka-ca.pem
+    configs:
+      - source: kafka-ca
+        target: /etc/kafka-exporter/kafka-ca.pem
+
+configs:
+  kafka-ca:
+    file: ./certs/kafka-ca.pem

@@ -10,7 +10,6 @@ services:
     container_name: kafka0
     ports:
       - 9092:9092
-      - 9997:9997
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
@@ -62,8 +61,6 @@ services:
       KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka0:29093"
       KAFKA_LISTENERS: PLAINTEXT://kafka0:29092,CONTROLLER://kafka0:29093,PLAINTEXT_HOST://0.0.0.0:9092
       KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
-      KAFKA_JMX_PORT: 9997
-      KAFKA_JMX_OPTS: -Dcom.sun.management.jmxremote -Dcom.sun.management.jmxremote.authenticate=false -Dcom.sun.management.jmxremote.ssl=false -Djava.rmi.server.hostname=kafka0 -Dcom.sun.management.jmxremote.rmi.port=9997
       KAFKA_LOG4J_ROOT_LOGLEVEL: WARN
       KAFKA_LOG4J_TOOLS_LOGLEVEL: ERROR
       KAFKA_LOG4J_LOGGERS: 'kafka=WARN,kafka.controller=WARN,kafka.log.LogCleaner=WARN,state.change.logger=WARN,kafka.producer.async.DefaultEventHandler=WARN'
@@ -136,13 +133,13 @@ services:
         condition: service_healthy
       as-autoscale-service:
         condition: service_healthy
-    ports:
+    expose:
       - 8080
     deploy:
       replicas: 1
     environment:
       R5AS_SECRETS_KEY_FILE: ${R5AS_SECRETS_KEY_FILE:-/run/secrets/r5as-secrets.key}
-      R5AS_STATE_DIRECTORY: /root/kafka-streams
+      R5AS_STATE_DIRECTORY: /tmp/kafka-streams
       R5AS_AUTOSCALE_PARTITIONS: ${R5AS_AUTOSCALE_PARTITIONS:-1}
       R5AS_REPLICATION_FACTOR: ${R5AS_REPLICATION_FACTOR:-1}
       R5AS_BOOTSTRAP_SERVERS: kafka0:29092
@@ -209,7 +206,7 @@ services:
         condition: service_healthy
     environment:
       R5AS_SECRETS_KEY_FILE: ${R5AS_SECRETS_KEY_FILE:-/run/secrets/r5as-secrets.key}
-      R5AS_STATE_DIRECTORY: /root/kafka-streams
+      R5AS_STATE_DIRECTORY: /tmp/kafka-streams
       R5AS_AUTOSCALE_PARTITIONS: ${R5AS_AUTOSCALE_PARTITIONS:-1}
       R5AS_REPLICATION_FACTOR: ${R5AS_REPLICATION_FACTOR:-1}
       R5AS_BOOTSTRAP_SERVERS: kafka0:29092
@@ -263,12 +260,12 @@ services:
     depends_on:
       as-kafka-init:
         condition: service_healthy
-    ports:
-      - 9080:8080
+    expose:
+      - 8080
     environment:
       R5AS_SECRETS_KEY_FILE: ${R5AS_SECRETS_KEY_FILE:-/run/secrets/r5as-secrets.key}
       R5AS_REPLICATION_FACTOR: ${R5AS_REPLICATION_FACTOR:-1}
-      R5AS_STATE_DIRECTORY: /root/kafka-streams
+      R5AS_STATE_DIRECTORY: /tmp/kafka-streams
       R5AS_BOOTSTRAP_SERVERS: kafka0:29092
       R5AS_SECURITY_PROTOCOL_CONFIG: ""
       R5AS_SSL_KEYSTORE_TYPE_CONFIG: ""
@@ -320,12 +317,12 @@ services:
       timeout: 60s
       retries: 18  # 3 mins
       start_period: 300s  # grace period, not minimum
-    ports:
-      - "8080"
+    expose:
+      - 8080
     environment:
       R5AS_AUTOSCALE_PARTITIONS: ${R5AS_AUTOSCALE_PARTITIONS:-1}
       R5AS_REPLICATION_FACTOR: ${R5AS_REPLICATION_FACTOR:-1}
-      R5AS_STATE_DIRECTORY: /root/kafka-streams
+      R5AS_STATE_DIRECTORY: /tmp/kafka-streams
       R5AS_BOOTSTRAP_SERVERS: kafka0:29092
       R5AS_BOOTSTRAP_SERVERS_FOR_NODES: ${KAFKA_HOST:?Ensure KAFKA_HOST is set to the IP address reachable by created as-nodes}:9092
       R5AS_AUTOCALE_EVALUATION_INTERVAL: ${R5AS_AUTOCALE_EVALUATION_INTERVAL:-4000}
@@ -403,8 +400,8 @@ services:
   as-auth:
     image: red5pro/as-auth:${AS_VERSION:-latest}
     restart: unless-stopped
-    ports:
-      - 10080:8080
+    expose:
+      - 8080
     environment:
       R5AS_AUTH_SECRET: ${R5AS_AUTH_SECRET:?R5AS_AUTH_SECRET is not set}
       R5AS_AUTH_JWT_TTL_MINUTES: ${R5AS_AUTH_JWT_TTL_MINUTES:-800}
@@ -444,7 +441,7 @@ services:
       R5AS_SECRETS_KEY_FILE: ${R5AS_SECRETS_KEY_FILE:-/run/secrets/r5as-secrets.key}
       R5AS_AUTH_SECRET: ${R5AS_AUTH_SECRET:?R5AS_AUTH_SECRET is not set}
       R5AS_AUTH_JWT_TTL_MINUTES: ${R5AS_AUTH_JWT_TTL_MINUTES:-800}
-      R5AS_STATE_DIRECTORY: /root/kafka-streams
+      R5AS_STATE_DIRECTORY: /tmp/kafka-streams
       R5AS_BOOTSTRAP_SERVERS: kafka0:29092
       R5AS_MESSAGE_BUS_CLEAR_STREAMS: ${R5AS_MESSAGE_BUS_CLEAR_STREAMS:-false}
       R5AS_AUTOSCALE_PARTITIONS: ${R5AS_AUTOSCALE_PARTITIONS:-1}
@@ -498,8 +495,6 @@ services:
     restart: unless-stopped
     command: 
       # --log.level=DEBUG
-      --api.insecure=true
-      --api.dashboard=true
       --providers.docker=true
       --providers.docker.exposedbydefault=false
       --entrypoints.websecure.address=:443
@@ -514,12 +509,6 @@ services:
     volumes:
       - "./letsencrypt:/letsencrypt"
       - /var/run/docker.sock:/var/run/docker.sock
-    labels:
-      traefik.enable: true
-      traefik.http.routers.traefik-ui.entrypoints: websecure
-      traefik.http.routers.traefik-ui.tls.certresolver: myresolver
-      traefik.http.routers.traefik-ui.rule: (PathPrefix(`/dashboard`) && Host(`${TRAEFIK_HOST:?Ensure TRAEFIK_HOST is set to the DNS name of your server.}`)) || (PathPrefix(`/api`) && Host(`${TRAEFIK_HOST:?Ensure TRAEFIK_HOST is set to the DNS name of your server.}`))
-      traefik.http.services.traefik-ui.loadbalancer.server.port: 8080
     logging:
       driver: "json-file"
       options:
@@ -536,8 +525,8 @@ services:
          condition: service_started
        as-admin:
          condition: service_started
-     ports:
-       - 12080:80
+     expose:
+       - 80
      logging:
        driver: "json-file"
        options:
@@ -559,35 +548,6 @@ services:
       traefik.http.middlewares.strip-prefix-1.redirectregex.replacement: $${1}/
       traefik.http.middlewares.strip-prefix-1.redirectregex.permanent: true
       traefik.http.middlewares.strip-prefix-2.stripprefixregex.regex: /[a-z0-9_]+
-
-  kafka-ui:
-    container_name: kafka-ui
-    image: provectuslabs/kafka-ui:${KAFKA_UI_VERSION:-latest}
-    restart: unless-stopped
-    ports:
-      - 8090:8080
-    depends_on:
-      as-kafka-init:
-        condition: service_healthy
-    environment:
-      KAFKA_CLUSTERS_0_NAME: local
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka0:29092
-      KAFKA_CLUSTERS_0_METRICS_PORT: 9997
-      KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME: first
-      KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS: http://kafka-connect0:8083
-      DYNAMIC_CONFIG_ENABLED: 'true'
-      KAFKA_CLUSTERS_0_AUDIT_TOPICAUDITENABLED: 'true'
-      KAFKA_CLUSTERS_0_AUDIT_CONSOLEAUDITENABLED: 'true'
-      SERVER_SERVLET_CONTEXT_PATH: /kafka
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-    labels:
-      traefik.enable: true
-      traefik.http.routers.kafka-ui.rule: PathPrefix(`/kafka`) && Host(`${TRAEFIK_HOST:?Ensure TRAEFIK_HOST is set to the DNS name of your server.}`)
-      traefik.http.routers.kafka-ui.entrypoints: websecure
 
   as-debug-ui:
     image: red5pro/as-debug-ui:${AS_VERSION:-latest}

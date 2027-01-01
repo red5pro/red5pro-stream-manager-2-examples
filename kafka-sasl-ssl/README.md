@@ -12,13 +12,12 @@ After the change:
 
 - Every Kafka connection uses TLS and a user name and password (`SASL_SSL`, mechanism `PLAIN`).
 - Stream Manager passes the settings to the Red5 Pro nodes that it creates.
-- The Kafka JMX port `9997`, which has no login, is no longer published on the host.
 
 You still need the firewall rules from [Kafka access](../README.md#kafka-access).
 
 ## Requirements
 
-- Docker Compose 2.24.4 or newer (`docker compose version`)
+- Docker Compose v2 (`docker compose version`)
 - OpenSSL on the Stream Manager instance
 
 ## Setup
@@ -60,7 +59,7 @@ The script creates all of them. To use your own certificates, set the variables 
 | Variable | Description |
 | --- | --- |
 | `KAFKA_ADMIN_USERNAME`, `KAFKA_ADMIN_PASSWORD` | Account of the broker itself |
-| `KAFKA_CLIENT_USERNAME`, `KAFKA_CLIENT_PASSWORD` | Account of the Stream Manager services, Kafka UI, `kafka-exporter` and the nodes |
+| `KAFKA_CLIENT_USERNAME`, `KAFKA_CLIENT_PASSWORD` | Account of the Stream Manager services, `kafka-exporter` and the nodes |
 | `KAFKA_SSL_CA_CERTIFICATE` | CA certificate |
 | `KAFKA_SSL_KEYSTORE_CERTIFICATE_CHAIN` | Broker certificate. It must be valid for `kafka0` and for the value of `KAFKA_HOST` |
 | `KAFKA_SSL_KEYSTORE_KEY` | Broker private key, PKCS#8, not encrypted |
@@ -74,7 +73,7 @@ Keep `.env` and `certs/kafka-ca.key` private and do not commit them. The certifi
 Without a login, Kafka must refuse the connection:
 
 ```bash
-docker compose exec kafka0 bash -c 'unset KAFKA_JMX_OPTS KAFKA_JMX_PORT; timeout 20 kafka-topics --bootstrap-server kafka0:29092 --list'
+docker compose exec kafka0 timeout 20 kafka-topics --bootstrap-server kafka0:29092 --list
 ```
 
 The command must end with an error or a timeout and print no topics. The services must connect:

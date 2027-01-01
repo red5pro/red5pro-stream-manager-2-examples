@@ -15,3 +15,7 @@ services:
     configs:
       - source: kafka-ca
         target: /etc/kafka-exporter/kafka-ca.pem
+
+configs:
+  kafka-ca:
+    file: ./certs/kafka-ca.pem

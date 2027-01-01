@@ -95,7 +95,6 @@ Kafka runs on the Stream Manager instance, and the Red5 Pro nodes connect to it.
 | Port | Allow from |
 | --- | --- |
 | `9092/tcp` (Kafka) | Private addresses of the Red5 Pro nodes and of the Stream Manager instance only |
-| `9997/tcp` (Kafka JMX) | Nobody. It has no login and is used only inside the Docker network |
 
 - Use the private IP address of the instance as `KAFKA_HOST`, so that Kafka traffic stays inside your network.
 - Do not rely on `ufw` on the instance: Docker publishes ports with its own `iptables` rules, and `ufw` does not filter them.

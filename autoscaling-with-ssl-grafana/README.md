@@ -32,7 +32,6 @@ If you're deploying manually (without using these Terraform modules), please fol
 * as-streams
 * reverse-proxy
 * as-testbeds
-* kafka-ui
 * as-debug-ui
 * vmauth
 * grafana
@@ -53,7 +52,7 @@ mkdir -p /usr/local/stream-manager
 
 3. Copy the files from this folder, including the `monitoring` directory, into the newly created `/usr/local/stream-manager` directory.
 4. Block container access to the cloud instance metadata service. Follow [Instance metadata protection](../README.md#instance-metadata-protection) in the root README before you start the stack.
-5. Allow access to the Kafka port `9092` only from your Red5 Pro nodes, and close port `9997`. Follow [Kafka access](../README.md#kafka-access) in the root README. To add TLS and a login to Kafka, see [kafka-sasl-ssl](../kafka-sasl-ssl/README.md).
+5. Allow access to the Kafka port `9092` only from your Red5 Pro nodes. Follow [Kafka access](../README.md#kafka-access) in the root README. To add TLS and a login to Kafka, see [kafka-sasl-ssl](../kafka-sasl-ssl/README.md).
 
 ## Generate the AS-Admin Secrets Encryption Key
 
@@ -101,13 +100,10 @@ KAFKA_HOST=<PRIVATE_IP>
 TRAEFIK_HOST=<DNS_NAME>
 TRAEFIK_SSL_EMAIL=<EMAIL>
 R5P_LICENSE_KEY=<LICENSE_KEY>
-KAFKA_UI_USER=<KAFKA_UI_USER>
-KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 GRAFANA_ADMIN_USER=<GRAFANA_ADMIN_USER>
 GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
 MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
 MON_PROM_TOKEN=<MON_PROM_TOKEN>
-KAFKA_UI_VERSION=<KAFKA_UI_VERSION>
 VICTORIA_METRICS_VMAUTH_VERSION=<VICTORIA_METRICS_VMAUTH_VERSION>
 GRAFANA_VERSION=<GRAFANA_IMAGE_VERSION>
 LOKI_VERSION=<LOKI_IMAGE_VERSION>
@@ -127,13 +123,10 @@ KAFKA_EXPORTER_VERSION=<KAFKA_EXPORTER_VERSION>
 * `TRAEFIK_HOST` - Stream Manager 2.0 domain name: This should be the same domain name you used to create the DNS record. Example: `red5pro-sm2.example.com`
 * `TRAEFIK_SSL_EMAIL` - The email address that will be used for the SSL certificate.
 * `R5P_LICENSE_KEY` - Red5 Pro license key which will be using on the Red5 Pro nodes. It should be active [Red5 Pro license key](https://account.red5.net/overview), Startup Pro level or higher.
-* `KAFKA_UI_USER` - Kafka UI user name. Default: `admin`
-* `KAFKA_UI_PASSWORD` - Kafka UI password. Required.
 * `GRAFANA_ADMIN_USER` - Grafana admin user name. Default: `admin`
 * `GRAFANA_ADMIN_PASSWORD` - Grafana admin password. Required.
 * `MON_LOKI_TOKEN` - Token that remote nodes use to send logs. Required. See [Monitoring access](#monitoring-access).
 * `MON_PROM_TOKEN` - Token that remote nodes use to send metrics. Required, must differ from `MON_LOKI_TOKEN`.
-* `KAFKA_UI_VERSION` - Specify the version of Kafka image to be used: `latest`
 * `VICTORIA_METRICS_VMAUTH_VERSION` - Specify the version of victoria metrics vmauth image to be used: `v1.117.1`
 * `VICTORIA_METRICS_VERSION` - Specify the version of victoria metrics image to be used: `v1.117.1`
 * `GRAFANA_VERSION` - Specify the version of grafana image to be used: `latest`
@@ -144,14 +137,13 @@ KAFKA_EXPORTER_VERSION=<KAFKA_EXPORTER_VERSION>
 
 ## Monitoring access
 
-Generate a separate value for `KAFKA_UI_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`, `MON_LOKI_TOKEN` and `MON_PROM_TOKEN`:
+Generate a separate value for `GRAFANA_ADMIN_PASSWORD`, `MON_LOKI_TOKEN` and `MON_PROM_TOKEN`:
 
 ```bash
 openssl rand -hex 32
 ```
 
 * Grafana is available at `https://<TRAEFIK_HOST>/grafana` and requires a login.
-* Kafka UI is available at `https://<TRAEFIK_HOST>/kafka` and requires a login. It does not publish a port on the host, and cluster connections cannot be changed from the UI. A signed-in user can still change topics and messages.
 * Remote nodes can only send data. Every request needs the header `Authorization: Bearer <token>`:
   * logs: `https://<TRAEFIK_HOST>/loki/api/v1/push` with `MON_LOKI_TOKEN`
   * metrics (Prometheus remote write): `https://<TRAEFIK_HOST>/api/v1/write` with `MON_PROM_TOKEN`
@@ -186,7 +178,7 @@ Promtail adds the labels `job`, `instance` and `container_name` to the logs. Use
 
 After you change a file, recreate the service that uses it, for example `docker compose up -d --force-recreate loki`.
 
-> **Upgrading an existing deployment?** Earlier versions of this example used fixed, publicly known tokens, opened Grafana and Kafka UI without a login and published the monitoring ports. Add the variables above to `.env`, replace `docker-compose.yml`, copy the files from `monitoring`, run `docker compose up -d --remove-orphans`, then update the token on every node that sends logs or metrics. MinIO is no longer used: logs collected earlier stay in `./monitoring/minio-data` and are not shown in Grafana.
+> **Upgrading an existing deployment?** Earlier versions of this example used fixed, publicly known tokens, opened Grafana and Kafka UI without a login and published the monitoring ports. Kafka UI is no longer part of this example. Add the variables above to `.env`, replace `docker-compose.yml`, copy the files from `monitoring`, run `docker compose up -d --remove-orphans` (without this flag the old `kafka-ui` container keeps running), then update the token on every node that sends logs or metrics. MinIO is no longer used: logs collected earlier stay in `./monitoring/minio-data` and are not shown in Grafana.
 
 ## Cloud variables for as-terraform service
 
@@ -217,7 +209,6 @@ R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=OCI
 KAFKA_HOST=10.0.0.1
-KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
@@ -228,8 +219,6 @@ KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
-KAFKA_UI_USER=admin
-KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 GRAFANA_ADMIN_USER=admin
 GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
 MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
@@ -279,7 +268,6 @@ R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=AWS
 KAFKA_HOST=10.0.0.1
-KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
@@ -290,8 +278,6 @@ KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
-KAFKA_UI_USER=admin
-KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 GRAFANA_ADMIN_USER=admin
 GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
 MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
@@ -466,7 +452,6 @@ R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=LINODE
 KAFKA_HOST=10.0.0.1
-KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
@@ -477,8 +462,6 @@ KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
-KAFKA_UI_USER=admin
-KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 GRAFANA_ADMIN_USER=admin
 GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
 MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
@@ -505,7 +488,6 @@ R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=GCP
 KAFKA_HOST=10.0.0.1
-KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
@@ -516,8 +498,6 @@ KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
-KAFKA_UI_USER=admin
-KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 GRAFANA_ADMIN_USER=admin
 GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
 MON_LOKI_TOKEN=<MON_LOKI_TOKEN>
@@ -548,7 +528,6 @@ R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=GCP
 KAFKA_HOST=10.0.0.1
-KAFKA_UI_VERSION=latest
 VICTORIA_METRICS_VMAUTH_VERSION=v1.117.1
 GRAFANA_VERSION=latest
 LOKI_VERSION=latest
@@ -559,8 +538,6 @@ KAFKA_EXPORTER_VERSION=latest
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
-KAFKA_UI_USER=admin
-KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 GRAFANA_ADMIN_USER=admin
 GRAFANA_ADMIN_PASSWORD=<GRAFANA_ADMIN_PASSWORD>
 MON_LOKI_TOKEN=<MON_LOKI_TOKEN>

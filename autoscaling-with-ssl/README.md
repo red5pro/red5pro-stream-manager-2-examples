@@ -27,7 +27,6 @@ If you're deploying manually (without using these Terraform modules), please fol
 * as-streams
 * reverse-proxy
 * as-testbeds
-* kafka-ui
 * as-debug-ui
 
 ## Installation
@@ -41,7 +40,7 @@ mkdir -p /usr/local/stream-manager
 
 3. Copy the files from this folder into the newly created `/usr/local/stream-manager` directory.
 4. Block container access to the cloud instance metadata service. Follow [Instance metadata protection](../README.md#instance-metadata-protection) in the root README before you start the stack.
-5. Allow access to the Kafka port `9092` only from your Red5 Pro nodes, and close port `9997`. Follow [Kafka access](../README.md#kafka-access) in the root README. To add TLS and a login to Kafka, see [kafka-sasl-ssl](../kafka-sasl-ssl/README.md).
+5. Allow access to the Kafka port `9092` only from your Red5 Pro nodes. Follow [Kafka access](../README.md#kafka-access) in the root README. To add TLS and a login to Kafka, see [kafka-sasl-ssl](../kafka-sasl-ssl/README.md).
 
 ## Generate the AS-Admin Secrets Encryption Key
 
@@ -85,13 +84,10 @@ R5AS_AUTH_PASS=<PASSWORD>
 R5AS_PROXY_USER=<PROXY_USER>
 R5AS_PROXY_PASS=<PROXY_PASSWORD>
 R5AS_CLOUD_PLATFORM_TYPE=<PLATFORM_TYPE>
-KAFKA_UI_VERSION=<KAFKA_IMAGE_VERSION>
 KAFKA_HOST=<PRIVATE_IP>
 TRAEFIK_HOST=<DNS_NAME>
 TRAEFIK_SSL_EMAIL=<EMAIL>
 R5P_LICENSE_KEY=<LICENSE_KEY>
-KAFKA_UI_USER=<KAFKA_UI_USER>
-KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 ```
 
 * `R5AS_AUTH_SECRET` - Authentication secret used to create and authenticate JWTs. Example: `12345abcd`
@@ -100,25 +96,12 @@ KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 * `R5AS_PROXY_USER` - The authentication proxy username is used to obtain a JWT token that provides access solely to the stream proxy. Example: `proxy_user`
 * `R5AS_PROXY_PASS` - The authentication proxy password is used to obtain a JWT token that provides access solely to the stream proxy. Example: `proxy_password`
 * `R5AS_CLOUD_PLATFORM_TYPE` - Cloud platform type (OCI,AWS,LINODE,GCP). Example for Oracle Cloud: `OCI`
-* `KAFKA_UI_VERSION` - Specify the version of Kafka image to be used: `latest`
 * `KAFKA_HOST` - Kafka server IP address. In this deployment Kafka server on the Stream Manager 2.0 instance so you will need to set Private IP address of this instance. Example: `10.0.0.1`
 * `TRAEFIK_HOST` - Stream Manager 2.0 domain name: This should be the same domain name you used to create the DNS record. Example: `red5pro-sm2.example.com`
 * `TRAEFIK_SSL_EMAIL` - The email address that will be used for the SSL certificate.
 * `R5P_LICENSE_KEY` - Red5 Pro license key which will be using on the Red5 Pro nodes. It should be active [Red5 Pro license key](https://account.red5.net/overview), Startup Pro level or higher.
-* `KAFKA_UI_USER` - Kafka UI user name. Default: `admin`
-* `KAFKA_UI_PASSWORD` - Kafka UI password. Required. See [Kafka UI access](#kafka-ui-access).
 
-## Kafka UI access
-
-Generate a value for `KAFKA_UI_PASSWORD`:
-
-```bash
-openssl rand -hex 32
-```
-
-Kafka UI is available at `https://<TRAEFIK_HOST>/kafka` and requires a login. It does not publish a port on the host. Cluster connections cannot be changed from the UI. A signed-in user can still change topics and messages.
-
-> **Upgrading an existing deployment?** Earlier versions of this example opened Kafka UI without a login. Add the variables above to `.env`, replace `docker-compose.yml` and run `docker compose up -d`.
+> **Upgrading an existing deployment?** Kafka UI is no longer part of this example. After you replace `docker-compose.yml`, run `docker compose up -d --remove-orphans`: without this flag the old `kafka-ui` container keeps running, and earlier versions opened it without a login. You can delete the `KAFKA_UI_*` variables from `.env`.
 
 ## Cloud variables for as-terraform service
 
@@ -148,13 +131,10 @@ R5AS_AUTH_PASS=password
 R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=OCI
-KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
-KAFKA_UI_USER=admin
-KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 OCI_TENANCY_OCID=ocid1.tenancy.oc1..aaaaaaaaxxxxxxxxyyyyyyyyyzzzzzzzz
 OCI_USER_OCID=ocid1.user.oc1..aaaaaaaaxxxxxxxxyyyyyyyyyzzzzzzzz
 OCI_COMPARTMENT_ID=ocid1.compartment.oc1..aaaaaaaaxxxxxxxxyyyyyyyyyzzzzzzzz
@@ -199,13 +179,10 @@ R5AS_AUTH_PASS=password
 R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=AWS
-KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
-KAFKA_UI_USER=admin
-KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 AWS_SSH_KEY_PAIR=example-ssh-key-name
 AWS_ENABLE_ROOT_VOLUME_BLOCK_ENCRYPTION=true
 ```
@@ -375,13 +352,10 @@ R5AS_AUTH_PASS=password
 R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=LINODE
-KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
-KAFKA_UI_USER=admin
-KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 LINODE_API_TOKEN=example123xyz456token789
 LINODE_SSH_KEY_NAME=example-ssh-key-name
 ```
@@ -403,13 +377,10 @@ R5AS_AUTH_PASS=password
 R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=GCP
-KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
-KAFKA_UI_USER=admin
-KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 GCP_PROJECT_ID=example-gcp-project-name
 ```
 
@@ -435,13 +406,10 @@ R5AS_AUTH_PASS=password
 R5AS_PROXY_USER=proxy_user
 R5AS_PROXY_PASS=proxy_password
 R5AS_CLOUD_PLATFORM_TYPE=GCP
-KAFKA_UI_VERSION=latest
 KAFKA_HOST=10.0.0.1
 TRAEFIK_HOST=red5pro-sm2.example.com
 TRAEFIK_SSL_EMAIL=email@example.com
 R5P_LICENSE_KEY=1111-2222-3333-4444
-KAFKA_UI_USER=admin
-KAFKA_UI_PASSWORD=<KAFKA_UI_PASSWORD>
 DIGITAL_OCEAN_API_TOKEN=dop_v1_xxxxxxxx
 DIGITAL_OCEAN_SSH_KEY_NAME=example-ssh-key-name
 DIGITAL_OCEAN_PROJECT_NAME=example-do-project-name

@@ -73,7 +73,7 @@ openssl x509 -req -sha256 -days "$DAYS" -in "$work_dir/broker.csr" \
     -extfile "$work_dir/openssl.cnf" -extensions broker -out "$work_dir/broker.pem" 2>/dev/null
 openssl verify -CAfile "$CERTS_DIR/kafka-ca.pem" "$work_dir/broker.pem" >/dev/null
 
-# The CA certificate is public and kafka-ui, which does not run as root, has to read it
+# The CA certificate is public and kafka-exporter, which does not run as root, has to read it
 chmod 755 "$CERTS_DIR"
 chmod 644 "$CERTS_DIR/kafka-ca.pem"
 

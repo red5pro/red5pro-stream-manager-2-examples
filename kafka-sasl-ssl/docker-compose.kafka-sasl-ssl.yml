@@ -1,6 +1,6 @@
 ---
 # Adds TLS and a login to the Kafka broker of any example in this repository.
-# Load it together with docker-compose.yml, see README.md. Needs Docker Compose 2.24.4 or newer.
+# Load it together with docker-compose.yml, see README.md.
 
 x-kafka-client: &kafka-client
   R5AS_SECURITY_PROTOCOL_CONFIG: SASL_SSL
@@ -13,9 +13,6 @@ x-kafka-client: &kafka-client
 
 services:
   kafka0:
-    # JMX (9997) has no login, so it is no longer published on the host
-    ports: !override
-      - 9092:9092
     environment:
       KAFKA_LISTENERS: INTERNAL://kafka0:29092,CONTROLLER://kafka0:29093,EXTERNAL://0.0.0.0:9092
       KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka0:29092,EXTERNAL://${KAFKA_HOST:?KAFKA_HOST is not set}:9092
@@ -61,20 +58,3 @@ services:
   as-streams:
     environment:
       <<: *kafka-client
-
-  kafka-ui:
-    environment:
-      KAFKA_CLUSTERS_0_PROPERTIES_SECURITY_PROTOCOL: SASL_SSL
-      KAFKA_CLUSTERS_0_PROPERTIES_SASL_MECHANISM: PLAIN
-      KAFKA_CLUSTERS_0_PROPERTIES_SASL_JAAS_CONFIG: >-
-        org.apache.kafka.common.security.plain.PlainLoginModule required
-        username="${KAFKA_CLIENT_USERNAME}" password="${KAFKA_CLIENT_PASSWORD}";
-      KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_TYPE: PEM
-      KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_LOCATION: /etc/kafka-ui/kafka-ca.pem
-    configs:
-      - source: kafka-ca
-        target: /etc/kafka-ui/kafka-ca.pem
-
-configs:
-  kafka-ca:
-    file: ./certs/kafka-ca.pem

@@ -77,12 +77,14 @@ Follow these steps to set up the environment:
 
 This will ensure that Docker Compose can read the environment variables correctly during deployment.
 
+Passwords and the authentication secret are empty in the file, and the stack does not start until you set them. Generate a separate value for each one with `openssl rand -hex 32`.
+
 ```conf
-R5AS_AUTH_SECRET=<SECRET_KEY>
+R5AS_AUTH_SECRET=
 R5AS_AUTH_USER=<USER_NAME>
-R5AS_AUTH_PASS=<PASSWORD>
+R5AS_AUTH_PASS=
 R5AS_PROXY_USER=<PROXY_USER>
-R5AS_PROXY_PASS=<PROXY_PASSWORD>
+R5AS_PROXY_PASS=
 R5AS_CLOUD_PLATFORM_TYPE=<PLATFORM_TYPE>
 KAFKA_HOST=<PRIVATE_IP>
 TRAEFIK_HOST=<PUBLIC_IP>

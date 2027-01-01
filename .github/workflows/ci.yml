@@ -28,7 +28,9 @@ jobs:
           for dir in */; do
             [ -f "${dir}docker-compose.yml" ] || continue
             echo "::group::$dir"
-            if ! (cd "$dir" && docker compose --env-file .example.env config -q); then
+            # Secrets are empty in .example.env on purpose, so fill them in for the check
+            sed -E 's/^([A-Z0-9_]+)=$/\1=ci/' "${dir}.example.env" > "$RUNNER_TEMP/ci.env"
+            if ! (cd "$dir" && docker compose --env-file "$RUNNER_TEMP/ci.env" config -q); then
               echo "::error::docker compose config failed in $dir"
               rc=1
             fi
